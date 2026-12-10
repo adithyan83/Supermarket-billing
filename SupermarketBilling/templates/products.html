@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+
+{% block title %}Products — {{ store_name }}{% endblock %}
+{% block page_title %}Product Management{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <div>
+        <p class="text-muted mb-0 small">Manage product catalog, pricing, GST rates, and reorder thresholds.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('products.categories') }}" class="btn btn-outline-secondary btn-sm">
+            Manage Categories
+        </a>
+        <a href="{{ url_for('products.add_product') }}" class="btn btn-primary btn-sm">
+            + Add Product
+        </a>
+    </div>
+</div>
+
+<!-- Search & Filter Bar -->
+<div class="panel-card mb-4">
+    <div class="p-3">
+        <form method="GET" action="{{ url_for('products.index') }}" class="row g-2 align-items-end">
+            <div class="col-12 col-md-5">
+                <label class="form-label small fw-semibold text-muted mb-1">Search</label>
+                <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search by product name, barcode, or SKU...">
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small fw-semibold text-muted mb-1">Category</label>
+                <select name="category_id" class="form-select form-select-sm">
+                    <option value="">All Categories</option>
+                    {% for cat in categories %}
+                    <option value="{{ cat.id }}" {% if selected_category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold text-muted mb-1">Stock Status</label>
+                <select name="stock" class="form-select form-select-sm">
+                    <option value="all" {% if stock_filter == 'all' %}selected{% endif %}>All</option>
+                    <option value="low" {% if stock_filter == 'low' %}selected{% endif %}>Low Stock</option>
+                    <option value="out" {% if stock_filter == 'out' %}selected{% endif %}>Out of Stock</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Filter</button>
+                <a href="{{ url_for('products.index') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Products Table -->
+<div class="panel-card">
+    <div class="panel-header">
+        <h2 class="panel-title">Products ({{ pagination.total }})</h2>
+        <span class="small text-muted">Page {{ pagination.page }} of {{ pagination.pages or 1 }}</span>
+    </div>
+    {% if products %}
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Product</th>
+                    <th>Barcode</th>
+                    <th>Category</th>
+                    <th class="text-end">Purchase Price</th>
+                    <th class="text-end">Selling Price</th>
+                    <th class="text-end">GST %</th>
+                    <th class="text-end">Stock</th>
+                    <th class="text-end">Min Level</th>
+                    <th>Created</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in products %}
+                <tr>
+                    <td class="text-muted fw-semibold">#{{ p.id }}</td>
+                    <td>
+                        <div class="fw-semibold">{{ p.name }}</div>
+                        <div class="small text-muted">{{ p.sku }}</div>
+                    </td>
+                    <td>{{ p.barcode or '—' }}</td>
+                    <td><span class="badge text-bg-light border">{{ p.category.name }}</span></td>
+                    <td class="text-end">{{ currency_symbol }}{{ "%.2f"|format(p.cost_price) }}</td>
+                    <td class="text-end fw-semibold">{{ currency_symbol }}{{ "%.2f"|format(p.selling_price) }}</td>
+                    <td class="text-end">{{ "%.2f"|format(p.tax_rate) }}%</td>
+                    <td class="text-end">
+                        {% if p.stock_qty <= 0 %}
+                        <span class="badge text-bg-danger">{{ "%.2f"|format(p.stock_qty) }} {{ p.unit }}</span>
+                        {% elif p.stock_qty <= p.reorder_level %}
+                        <span class="badge text-bg-warning">{{ "%.2f"|format(p.stock_qty) }} {{ p.unit }}</span>
+                        {% else %}
+                        <span class="fw-semibold text-success">{{ "%.2f"|format(p.stock_qty) }} {{ p.unit }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end text-muted">{{ "%.2f"|format(p.reorder_level) }}</td>
+                    <td class="text-muted small">{{ p.created_at.strftime('%Y-%m-%d') }}</td>
+                    <td class="text-end text-nowrap">
+                        <a href="{{ url_for('products.edit_product', product_id=p.id) }}" class="btn btn-outline-primary btn-sm">Edit</a>
+                        <form method="POST" action="{{ url_for('products.delete_product', product_id=p.id) }}" class="d-inline" onsubmit="return confirm('Delete product {{ p.name }}?');">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if pagination.pages > 1 %}
+    <div class="p-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="small text-muted">
+            Showing {{ ((pagination.page - 1) * pagination.per_page) + 1 }}–{{ ((pagination.page - 1) * pagination.per_page) + products|length }} of {{ pagination.total }} products
+        </div>
+        <nav aria-label="Product pagination">
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('products.index', page=pagination.prev_num, q=q, category_id=selected_category_id, stock=stock_filter) }}">Previous</a>
+                </li>
+                {% for p_num in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+                    {% if p_num %}
+                    <li class="page-item {% if p_num == pagination.page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('products.index', page=p_num, q=q, category_id=selected_category_id, stock=stock_filter) }}">{{ p_num }}</a>
+                    </li>
+                    {% else %}
+                    <li class="page-item disabled"><span class="page-link">…</span></li>
+                    {% endif %}
+                {% endfor %}
+                <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('products.index', page=pagination.next_num, q=q, category_id=selected_category_id, stock=stock_filter) }}">Next</a>
+                </li>
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="empty-state">
+        <div class="fw-semibold text-dark mb-1">No products found</div>
+        <div class="small mb-3">
+            {% if categories %}
+            Add your first product or adjust your search filters.
+            {% else %}
+            Create a category first, then add products to your catalog.
+            {% endif %}
+        </div>
+        {% if categories %}
+        <a href="{{ url_for('products.add_product') }}" class="btn btn-primary btn-sm">+ Add Product</a>
+        {% else %}
+        <a href="{{ url_for('products.categories') }}" class="btn btn-primary btn-sm">Create Category</a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+

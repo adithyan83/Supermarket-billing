@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}Users &amp; Roles — {{ store_name }}{% endblock %}
+{% block page_title %}User &amp; Role Management{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-12 col-lg-4">
+        <div class="panel-card">
+            <div class="panel-header"><h2 class="panel-title">Create User</h2></div>
+            <div class="p-3">
+                <form method="POST">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Username <span class="text-danger">*</span></label>
+                        <input type="text" name="username" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Full Name <span class="text-danger">*</span></label>
+                        <input type="text" name="full_name" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Role <span class="text-danger">*</span></label>
+                        <select name="role" class="form-select form-select-sm" required>
+                            <option value="CASHIER">Cashier (Billing &amp; Customers)</option>
+                            <option value="INVENTORY_MANAGER">Inventory Manager (Products &amp; Purchases)</option>
+                            <option value="ADMIN">Admin (Full Access)</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Password (min 6 chars) <span class="text-danger">*</span></label>
+                        <input type="password" name="password" class="form-control form-control-sm" minlength="6" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">+ Create User</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-8">
+        <div class="panel-card">
+            <div class="panel-header"><h2 class="panel-title">System Users ({{ users|length }})</h2></div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>Username</th><th>Full Name</th><th>Role</th><th>Status</th><th class="text-end">Action</th></tr></thead>
+                    <tbody>
+                        {% for u in users %}
+                        <tr>
+                            <td class="fw-semibold">{{ u.username }}</td>
+                            <td>{{ u.full_name }}</td>
+                            <td><span class="badge text-bg-light border">{{ u.role.replace('_', ' ') }}</span></td>
+                            <td>
+                                {% if u.is_active %}<span class="badge text-bg-success">Active</span>
+                                {% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}
+                            </td>
+                            <td class="text-end">
+                                {% if not current_user or u.id != current_user.id %}
+                                <form method="POST" action="{{ url_for('auth.toggle_user', user_id=u.id) }}" class="d-inline">
+                                    <button type="submit" class="btn btn-outline-secondary btn-sm">
+                                        {{ 'Deactivate' if u.is_active else 'Activate' }}
+                                    </button>
+                                </form>
+                                {% else %}
+                                <span class="small text-muted">Current User</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

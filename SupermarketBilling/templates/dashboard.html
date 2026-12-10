@@ -1,0 +1,289 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — {{ store_name }}{% endblock %}
+{% block page_title %}Store Operations Dashboard{% endblock %}
+{% block breadcrumb %}{{ store_name }} / Dashboard{% endblock %}
+
+{% block content %}
+{% if db_error %}
+<div class="alert alert-danger mb-3" role="alert">{{ db_error }}</div>
+{% endif %}
+
+{% set user_role = current_user.role if current_user else 'ADMIN' %}
+
+<!-- Quick Actions Bar -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="small text-muted">Live store overview from SQLite records</div>
+    <div class="d-flex flex-wrap gap-2">
+        {% if user_role in ('ADMIN', 'CASHIER') %}
+        <a href="{{ url_for('billing.index') }}" class="btn btn-primary btn-sm fw-semibold">+ New POS Bill</a>
+        <a href="{{ url_for('customers.repayments') }}" class="btn btn-outline-secondary btn-sm">Collect Credit</a>
+        {% endif %}
+        {% if user_role in ('ADMIN', 'INVENTORY_MANAGER') %}
+        <a href="{{ url_for('products.add_product') }}" class="btn btn-outline-primary btn-sm">+ Add Product</a>
+        <a href="{{ url_for('purchases.new_purchase') }}" class="btn btn-outline-secondary btn-sm">+ New Purchase</a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Primary Operational KPIs -->
+<div class="row g-3 mb-3">
+    {% if user_role in ('ADMIN', 'CASHIER') %}
+    <div class="col-6 col-md-4 col-xl">
+        <div class="stat-card">
+            <div class="stat-card-header">
+                <span class="stat-label">Today's Sales</span>
+                <div class="stat-icon stat-icon-blue">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                </div>
+            </div>
+            <div class="stat-value text-primary">{{ currency_symbol }}{{ "%.2f"|format(stats.todays_sales) }}</div>
+            <div class="stat-subtext">{{ stats.todays_bills }} bill{{ '' if stats.todays_bills == 1 else 's' }} today</div>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-xl">
+        <div class="stat-card">
+            <div class="stat-card-header">
+                <span class="stat-label">Today's Collections</span>
+                <div class="stat-icon stat-icon-emerald">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                </div>
+            </div>
+            <div class="stat-value text-success">{{ currency_symbol }}{{ "%.2f"|format(stats.todays_collections) }}</div>
+            <div class="stat-subtext">Cash {{ currency_symbol }}{{ "%.0f"|format(stats.todays_cash) }} · UPI {{ currency_symbol }}{{ "%.0f"|format(stats.todays_upi) }}</div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if user_role in ('ADMIN', 'INVENTORY_MANAGER') %}
+    <div class="col-6 col-md-4 col-xl">
+        <div class="stat-card">
+            <div class="stat-card-header">
+                <span class="stat-label">Total Products</span>
+                <div class="stat-icon stat-icon-indigo">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+                </div>
+            </div>
+            <div class="stat-value">{{ stats.total_products }}</div>
+            <div class="stat-subtext">Stock: {{ currency_symbol }}{{ "%.2f"|format(stats.inventory_value) }}</div>
+        </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-xl">
+        <div class="stat-card">
+            <div class="stat-card-header">
+                <span class="stat-label">Low-Stock Alerts</span>
+                <div class="stat-icon stat-icon-amber">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                </div>
+            </div>
+            <div class="stat-value text-warning">{{ stats.low_stock_count }}</div>
+            <div class="stat-subtext">{{ stats.out_of_stock_count }} out of stock</div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if user_role in ('ADMIN', 'CASHIER') %}
+    <div class="col-6 col-md-4 col-xl">
+        <div class="stat-card">
+            <div class="stat-card-header">
+                <span class="stat-label">Customer Credit</span>
+                <div class="stat-icon stat-icon-rose">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
+                </div>
+            </div>
+            <div class="stat-value text-danger">{{ currency_symbol }}{{ "%.2f"|format(stats.outstanding_credit) }}</div>
+            <div class="stat-subtext">{{ stats.total_customers }} customers ({{ stats.customers_with_balance }} due)</div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if user_role in ('ADMIN', 'INVENTORY_MANAGER') %}
+    <div class="col-6 col-md-4 col-xl">
+        <div class="stat-card">
+            <div class="stat-card-header">
+                <span class="stat-label">Supplier Balance</span>
+                <div class="stat-icon stat-icon-rose">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon></svg>
+                </div>
+            </div>
+            <div class="stat-value text-danger">{{ currency_symbol }}{{ "%.2f"|format(stats.outstanding_supplier_payables) }}</div>
+            <div class="stat-subtext">{{ stats.active_suppliers }} active suppliers</div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Meaningful Charts Row -->
+{% if user_role in ('ADMIN', 'CASHIER') %}
+<div class="row g-3 mb-3">
+    <div class="col-12 col-lg-8">
+        <div class="panel-card h-100">
+            <div class="panel-header">
+                <h2 class="panel-title">7-Day Sales Trend</h2>
+                {% if user_role == 'ADMIN' %}
+                <a href="{{ url_for('reports.sales') }}" class="small text-decoration-none">Full Sales Report &rarr;</a>
+                {% endif %}
+            </div>
+            <div class="p-3"><canvas id="dashSalesTrendChart" height="105"></canvas></div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-4">
+        <div class="panel-card h-100">
+            <div class="panel-header">
+                <h2 class="panel-title">Today's Payment Breakdown</h2>
+                <span class="small text-muted">Refunds: {{ currency_symbol }}{{ "%.2f"|format(stats.todays_refunds) }}</span>
+            </div>
+            <div class="p-3"><canvas id="dashPaymentChart" height="210"></canvas></div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Operational Tables -->
+<div class="row g-3 mb-3">
+    {% if user_role in ('ADMIN', 'CASHIER') %}
+    <div class="col-12 {% if user_role == 'ADMIN' %}col-lg-7{% endif %}">
+        <div class="panel-card h-100">
+            <div class="panel-header">
+                <h2 class="panel-title">Recent Transactions</h2>
+                <a href="{{ url_for('billing.history') }}" class="small text-decoration-none">Billing History &rarr;</a>
+            </div>
+            {% if recent_transactions %}
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr><th>Invoice #</th><th>Customer</th><th>Date</th><th>Status</th><th class="text-end">Total</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for sale in recent_transactions %}
+                        <tr>
+                            <td class="fw-semibold"><a href="{{ url_for('billing.view_invoice', sale_id=sale.id) }}" class="text-decoration-none">{{ sale.invoice_number }}</a></td>
+                            <td>{{ sale.customer.name if sale.customer else 'Walk-in Customer' }}</td>
+                            <td class="text-muted small">{{ sale.sale_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                            <td>
+                                {% if sale.status == 'CANCELLED' %}<span class="badge text-bg-danger">Cancelled</span>
+                                {% elif sale.payment_status == 'PAID' %}<span class="badge text-bg-success">Paid</span>
+                                {% elif sale.payment_status == 'PARTIAL' %}<span class="badge text-bg-warning">Partial</span>
+                                {% else %}<span class="badge text-bg-danger">Credit</span>{% endif %}
+                            </td>
+                            <td class="text-end fw-semibold">{{ currency_symbol }}{{ "%.2f"|format(sale.total_amount) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <div class="fw-semibold text-dark mb-1">No transactions recorded yet</div>
+                <div class="small">Sales invoices will appear here once billing begins.</div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if user_role in ('ADMIN', 'INVENTORY_MANAGER') %}
+    <div class="col-12 {% if user_role == 'ADMIN' %}col-lg-5{% endif %}">
+        <div class="panel-card h-100">
+            <div class="panel-header">
+                <h2 class="panel-title">Low-Stock Products</h2>
+                <a href="{{ url_for('products.inventory', stock='low') }}" class="small text-decoration-none">Manage Inventory &rarr;</a>
+            </div>
+            {% if low_stock_products %}
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>Product</th><th class="text-end">Stock</th><th class="text-end">Reorder</th></tr></thead>
+                    <tbody>
+                        {% for product in low_stock_products %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ product.name }}</div>
+                                <div class="small text-muted">{{ product.sku }}</div>
+                            </td>
+                            <td class="text-end fw-semibold {% if product.stock_qty <= 0 %}text-danger{% else %}text-warning{% endif %}">{{ "%.2f"|format(product.stock_qty) }} {{ product.unit }}</td>
+                            <td class="text-end text-muted">{{ "%.2f"|format(product.reorder_level) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <div class="fw-semibold text-dark mb-1">All stock levels healthy</div>
+                <div class="small">Products at or below reorder level appear here.</div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Recent Purchases -->
+{% if user_role in ('ADMIN', 'INVENTORY_MANAGER') %}
+<div class="panel-card">
+    <div class="panel-header">
+        <h2 class="panel-title">Recent Purchases</h2>
+        <span class="small text-muted">Today: {{ currency_symbol }}{{ "%.2f"|format(stats.todays_purchases) }} · Month: {{ currency_symbol }}{{ "%.2f"|format(stats.month_purchases) }}</span>
+    </div>
+    {% if recent_purchases %}
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead><tr><th>Purchase #</th><th>Supplier</th><th>Date</th><th>Payment</th><th class="text-end">Total</th></tr></thead>
+            <tbody>
+                {% for p in recent_purchases %}
+                <tr>
+                    <td class="fw-semibold"><a href="{{ url_for('purchases.detail', purchase_id=p.id) }}" class="text-decoration-none">{{ p.purchase_number }}</a></td>
+                    <td>{{ p.supplier.name }}</td>
+                    <td class="text-muted small">{{ p.purchase_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td><span class="badge text-bg-light border">{{ p.payment_status }}</span></td>
+                    <td class="text-end fw-semibold">{{ currency_symbol }}{{ "%.2f"|format(p.total_amount) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="small">No purchases recorded yet.</div>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if user_role in ('ADMIN', 'CASHIER') %}
+<script src="{{ url_for('static', filename='js/chart.umd.min.js') }}"></script>
+<script>
+const DASH_CD = {{ chart_data|tojson }};
+new Chart(document.getElementById("dashSalesTrendChart"), {
+    type: "line",
+    data: {
+        labels: DASH_CD.trend_labels,
+        datasets: [{
+            label: "Daily Sales",
+            data: DASH_CD.trend_values,
+            borderColor: "#14532d",
+            backgroundColor: "rgba(20, 83, 45, 0.12)",
+            fill: true,
+            tension: 0.25
+        }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } } }
+});
+
+new Chart(document.getElementById("dashPaymentChart"), {
+    type: "doughnut",
+    data: {
+        labels: DASH_CD.payment_labels,
+        datasets: [{
+            data: DASH_CD.payment_values,
+            backgroundColor: ["#14532d", "#84cc16", "#57534e", "#d97706"]
+        }]
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

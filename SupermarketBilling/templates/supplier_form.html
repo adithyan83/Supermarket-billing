@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}{{ 'Edit Supplier' if mode == 'edit' else 'Add Supplier' }} — {{ store_name }}{% endblock %}
+{% block page_title %}{{ 'Edit Supplier' if mode == 'edit' else 'Register New Supplier' }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-7">
+        <div class="panel-card">
+            <div class="panel-header">
+                <h2 class="panel-title">{{ 'Edit Supplier #' ~ supplier.id if mode == 'edit' else 'Supplier Information' }}</h2>
+                <a href="{{ url_for('purchases.suppliers') }}" class="btn btn-outline-secondary btn-sm">Back to Suppliers</a>
+            </div>
+            <div class="p-4">
+                <form method="POST" novalidate>
+                    <div class="row g-3">
+                        <div class="col-12 col-md-7">
+                            <label class="form-label small fw-semibold">Supplier / Business Name <span class="text-danger">*</span></label>
+                            <input type="text" name="name" class="form-control" required
+                                   value="{{ form_data.get('name', supplier.name if supplier else '') }}">
+                        </div>
+                        <div class="col-12 col-md-5">
+                            <label class="form-label small fw-semibold">Contact Person</label>
+                            <input type="text" name="contact_person" class="form-control"
+                                   value="{{ form_data.get('contact_person', supplier.contact_person or '' if supplier else '') }}">
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">Phone Number</label>
+                            <input type="text" name="phone" class="form-control"
+                                   value="{{ form_data.get('phone', supplier.phone or '' if supplier else '') }}">
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">Email (Optional)</label>
+                            <input type="email" name="email" class="form-control"
+                                   value="{{ form_data.get('email', supplier.email or '' if supplier else '') }}">
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">GSTIN (Optional)</label>
+                            <input type="text" name="gst_number" class="form-control"
+                                   value="{{ form_data.get('gst_number', supplier.gst_number or '' if supplier else '') }}">
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">Notes (Optional)</label>
+                            <input type="text" name="notes" class="form-control"
+                                   value="{{ form_data.get('notes', supplier.notes or '' if supplier else '') }}">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Address</label>
+                            <textarea name="address" rows="2" class="form-control">{{ form_data.get('address', supplier.address or '' if supplier else '') }}</textarea>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+                        <a href="{{ url_for('purchases.suppliers') }}" class="btn btn-outline-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-primary">{{ 'Save Changes' if mode == 'edit' else 'Add Supplier' }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

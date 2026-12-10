@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Customer Reports — {{ store_name }}{% endblock %}
+{% block page_title %}Customer Reports{% endblock %}
+
+{% block content %}
+{% include "_reports_nav.html" %}
+
+<div class="panel-card mb-4 no-print">
+    <div class="p-3">
+        <form method="GET" action="{{ url_for('reports.customers') }}" class="row g-2 align-items-end">
+            <div class="col-12 col-md-4">
+                <label class="form-label small fw-semibold text-muted mb-1">Customer</label>
+                <select name="customer_id" class="form-select form-select-sm">
+                    <option value="">All Customers</option>
+                    {% for c in all_customers %}
+                    <option value="{{ c.id }}" {% if selected_customer_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-3"><input type="date" name="date_from" value="{{ date_from }}" class="form-control form-control-sm"></div>
+            <div class="col-6 col-md-3"><input type="date" name="date_to" value="{{ date_to }}" class="form-control form-control-sm"></div>
+            <div class="col-12 col-md-2 d-flex gap-1">
+                <button type="submit" name="preset" value="custom" class="btn btn-primary btn-sm flex-grow-1">Filter</button>
+                <a href="{{ url_for('reports.customers') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-12 col-md-4"><div class="stat-card"><div class="stat-label">Registered Customers</div><div class="stat-value">{{ summary.total_customers }}</div></div></div>
+    <div class="col-12 col-md-4"><div class="stat-card"><div class="stat-label">Customers with Credit</div><div class="stat-value text-warning">{{ summary.with_credit_count }}</div></div></div>
+    <div class="col-12 col-md-4"><div class="stat-card"><div class="stat-label">Total Outstanding Credit</div><div class="stat-value text-danger">{{ currency_symbol }}{{ "%.2f"|format(summary.total_outstanding) }}</div></div></div>
+</div>
+
+<div class="panel-card mb-4">
+    <div class="panel-header"><h2 class="panel-title">Top Customers by Purchase Value ({{ period_label }})</h2></div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead><tr><th>Customer</th><th>Phone</th><th class="text-end">Bills</th><th class="text-end">Purchase Total</th><th class="text-end">Outstanding</th></tr></thead>
+            <tbody>
+                {% for r in top_customers %}
+                <tr>
+                    <td class="fw-semibold">{{ r.customer.name }}</td>
+                    <td>{{ r.customer.phone or '—' }}</td>
+                    <td class="text-end">{{ r.count }}</td>
+                    <td class="text-end fw-semibold">{{ currency_symbol }}{{ "%.2f"|format(r.total) }}</td>
+                    <td class="text-end text-danger">{{ currency_symbol }}{{ "%.2f"|format(r.customer.current_balance) }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-center text-muted py-4">No customer purchases in selected period.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="panel-card">
+    <div class="panel-header"><h2 class="panel-title">Customer Repayments ({{ customer_repayments|length }})</h2></div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead><tr><th>Receipt #</th><th>Date</th><th>Customer</th><th>Method</th><th class="text-end">Amount</th></tr></thead>
+            <tbody>
+                {% for p in customer_repayments %}
+                <tr>
+                    <td class="fw-semibold">{{ p.payment_number }}</td>
+                    <td class="small text-muted">{{ p.payment_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td>{{ p.customer.name }}</td>
+                    <td>{{ p.payment_method.replace('_', ' ') }}</td>
+                    <td class="text-end text-success fw-semibold">{{ currency_symbol }}{{ "%.2f"|format(p.amount) }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-center text-muted py-4">No repayments in selected period.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+

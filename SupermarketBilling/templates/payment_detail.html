@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+
+{% block title %}Payment {{ payment.payment_number }} — {{ store_name }}{% endblock %}
+{% block page_title %}Transaction {{ payment.payment_number }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <a href="{{ url_for('payments.index') }}" class="btn btn-outline-secondary btn-sm">Back to Payments</a>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('payments.receipt', payment_id=payment.id) }}" class="btn btn-outline-primary btn-sm">View / Print Receipt</a>
+        <a href="{{ url_for('payments.receipt_pdf', payment_id=payment.id) }}" class="btn btn-outline-dark btn-sm">Download PDF Receipt</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Payment Details -->
+    <div class="col-12 col-lg-7">
+        <div class="panel-card mb-4">
+            <div class="panel-header">
+                <h2 class="panel-title">Transaction Details</h2>
+                {% if payment.status == 'ACTIVE' %}
+                <span class="badge text-bg-success">Active</span>
+                {% else %}
+                <span class="badge text-bg-danger">Reversed</span>
+                {% endif %}
+            </div>
+            <div class="p-3">
+                <table class="table table-bordered mb-0">
+                    <tbody>
+                        <tr><th class="bg-light" style="width: 38%;">Transaction ID</th><td class="fw-semibold">{{ payment.payment_number }}</td></tr>
+                        <tr><th class="bg-light">Payment Type</th><td>{{ payment.payment_type.replace('_', ' ') }}</td></tr>
+                        <tr>
+                            <th class="bg-light">Related Invoice</th>
+                            <td>
+                                {% if payment.sale %}
+                                <a href="{{ url_for('billing.view_invoice', sale_id=payment.sale_id) }}">{{ payment.sale.invoice_number }}</a>
+                                {% else %}—{% endif %}
+                            </td>
+                        </tr>
+                        <tr>
+                            <th class="bg-light">Customer</th>
+                            <td>
+                                {% if payment.customer %}
+                                <a href="{{ url_for('customers.profile', customer_id=payment.customer_id) }}">{{ payment.customer.name }}</a>
+                                {% else %}Walk-in Customer{% endif %}
+                            </td>
+                        </tr>
+                        <tr>
+                            <th class="bg-light">Payment Method</th>
+                            <td>
+                                {{ payment.payment_method.replace('_', ' ') }}
+                                {% if payment.verified_manually %}<span class="badge text-bg-light border ms-1">Verified Manually</span>{% endif %}
+                            </td>
+                        </tr>
+                        <tr><th class="bg-light">Reference ID</th><td>{{ payment.reference_number or '—' }}</td></tr>
+                        <tr><th class="bg-light">Amount</th><td class="fw-bold fs-5">{{ currency_symbol }}{{ "%.2f"|format(payment.amount) }}</td></tr>
+                        <tr><th class="bg-light">Refunded So Far</th><td class="text-danger fw-semibold">{{ currency_symbol }}{{ "%.2f"|format(payment.refunded_amount) }}</td></tr>
+                        <tr><th class="bg-light">Refundable Remaining</th><td class="text-success fw-semibold">{{ currency_symbol }}{{ "%.2f"|format(payment.refundable_amount) }}</td></tr>
+                        <tr><th class="bg-light">Date &amp; Time</th><td>{{ payment.payment_date.strftime('%Y-%m-%d %H:%M') }}</td></tr>
+                        <tr><th class="bg-light">Notes</th><td>{{ payment.notes or '—' }}</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Refunds Recorded Against This Payment -->
+        <div class="panel-card">
+            <div class="panel-header">
+                <h2 class="panel-title">Refund History ({{ refunds|length }})</h2>
+            </div>
+            {% if refunds %}
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Refund #</th>
+                            <th>Method</th>
+                            <th class="text-end">Amount</th>
+                            <th>Reason</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in refunds %}
+                        <tr>
+                            <td class="fw-semibold">{{ r.refund_number }}</td>
+                            <td>{{ r.refund_method.replace('_', ' ') }}</td>
+                            <td class="text-end text-danger fw-semibold">-{{ currency_symbol }}{{ "%.2f"|format(r.amount) }}</td>
+                            <td class="small">{{ r.reason }}</td>
+                            <td class="small text-muted">{{ r.refund_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <div class="small">No refunds issued for this transaction.</div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Controlled Refund Form (Admin Only) -->
+    {% if not current_user or current_user.role == 'ADMIN' %}
+    <div class="col-12 col-lg-5">
+        <div class="panel-card">
+            <div class="panel-header">
+                <h2 class="panel-title">Issue Controlled Refund</h2>
+            </div>
+            <div class="p-3">
+                {% if payment.status != 'ACTIVE' %}
+                <div class="alert alert-warning small mb-0">
+                    This payment has been reversed and cannot be refunded.
+                </div>
+                {% elif payment.refundable_amount <= 0 %}
+                <div class="alert alert-info small mb-0">
+                    The full amount of this payment has already been refunded.
+                </div>
+                {% else %}
+                <form method="POST" action="{{ url_for('payments.create_refund', payment_id=payment.id) }}"
+                      onsubmit="return confirm('Confirm issuing this refund? The original payment record will be preserved for audit.');">
+                    <input type="hidden" name="idempotency_key" value="{{ refund_idempotency_key }}">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Refund Amount ({{ currency_symbol }}) <span class="text-danger">*</span></label>
+                        <input type="number" step="0.01" min="0.01" max="{{ "%.2f"|format(payment.refundable_amount) }}"
+                               name="amount" class="form-control form-control-sm" required
+                               value="{{ "%.2f"|format(payment.refundable_amount) }}">
+                        <div class="form-text">Max refundable: {{ currency_symbol }}{{ "%.2f"|format(payment.refundable_amount) }}</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Refund Method <span class="text-danger">*</span></label>
+                        <select name="refund_method" class="form-select form-select-sm" required>
+                            <option value="CASH">Cash</option>
+                            <option value="UPI">UPI</option>
+                            <option value="DEBIT_CARD">Debit Card</option>
+                            <option value="CREDIT_CARD">Credit Card</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Reference ID (Optional)</label>
+                        <input type="text" name="reference_number" class="form-control form-control-sm" placeholder="UTR / Ref #">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Reason <span class="text-danger">*</span></label>
+                        <textarea name="reason" rows="2" class="form-control form-control-sm" required placeholder="Reason for refund or correction"></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-danger btn-sm w-100">Record Refund</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+

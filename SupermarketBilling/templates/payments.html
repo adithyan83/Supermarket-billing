@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+
+{% block title %}Payments &amp; Transactions — {{ store_name }}{% endblock %}
+{% block page_title %}Payments &amp; Transaction History{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <p class="text-muted small mb-0">Centralized payment records, receipts, split payment tracking, and controlled refunds.</p>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('customers.repayments') }}" class="btn btn-outline-primary btn-sm">Credit Repayments</a>
+        <a href="{{ url_for('billing.index') }}" class="btn btn-primary btn-sm">+ New POS Bill</a>
+    </div>
+</div>
+
+<!-- Collection & Refund Summary -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="stat-card">
+            <div class="stat-card-header"><span class="stat-label">Collected</span></div>
+            <div class="stat-value text-success">{{ currency_symbol }}{{ "%.2f"|format(summary.total_collected) }}</div>
+            <div class="stat-subtext">Active receipts</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="stat-card">
+            <div class="stat-card-header"><span class="stat-label">Cash</span></div>
+            <div class="stat-value">{{ currency_symbol }}{{ "%.2f"|format(summary.cash_total) }}</div>
+            <div class="stat-subtext">Cash receipts</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="stat-card">
+            <div class="stat-card-header"><span class="stat-label">UPI</span></div>
+            <div class="stat-value">{{ currency_symbol }}{{ "%.2f"|format(summary.upi_total) }}</div>
+            <div class="stat-subtext">Verified UPI</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="stat-card">
+            <div class="stat-card-header"><span class="stat-label">Cards</span></div>
+            <div class="stat-value">{{ currency_symbol }}{{ "%.2f"|format(summary.card_total) }}</div>
+            <div class="stat-subtext">Debit &amp; Credit</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="stat-card">
+            <div class="stat-card-header"><span class="stat-label">Refunds</span></div>
+            <div class="stat-value text-danger">{{ currency_symbol }}{{ "%.2f"|format(summary.total_refunded) }}</div>
+            <div class="stat-subtext">Total refunded</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="stat-card">
+            <div class="stat-card-header"><span class="stat-label">Net Cashflow</span></div>
+            <div class="stat-value text-primary">{{ currency_symbol }}{{ "%.2f"|format(summary.net_collected) }}</div>
+            <div class="stat-subtext">Collected - Refunds</div>
+        </div>
+    </div>
+</div>
+
+<!-- Search & Filters -->
+<div class="panel-card mb-4">
+    <div class="p-3">
+        <form method="GET" action="{{ url_for('payments.index') }}" class="row g-2 align-items-end">
+            <div class="col-12 col-md-3">
+                <label class="form-label small fw-semibold text-muted mb-1">Search</label>
+                <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm"
+                       placeholder="Txn ID, Invoice #, Customer, Ref...">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold text-muted mb-1">Method</label>
+                <select name="payment_method" class="form-select form-select-sm">
+                    <option value="">All Methods</option>
+                    <option value="CASH" {% if payment_method == 'CASH' %}selected{% endif %}>Cash</option>
+                    <option value="UPI" {% if payment_method == 'UPI' %}selected{% endif %}>UPI</option>
+                    <option value="DEBIT_CARD" {% if payment_method == 'DEBIT_CARD' %}selected{% endif %}>Debit Card</option>
+                    <option value="CREDIT_CARD" {% if payment_method == 'CREDIT_CARD' %}selected{% endif %}>Credit Card</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold text-muted mb-1">Status</label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="all" {% if status_filter == 'ALL' %}selected{% endif %}>All</option>
+                    <option value="ACTIVE" {% if status_filter == 'ACTIVE' %}selected{% endif %}>Active</option>
+                    <option value="REVERSED" {% if status_filter == 'REVERSED' %}selected{% endif %}>Reversed</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-1">
+                <label class="form-label small fw-semibold text-muted mb-1">From</label>
+                <input type="date" name="date_from" value="{{ date_from }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold text-muted mb-1">To</label>
+                <input type="date" name="date_to" value="{{ date_to }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-12 col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Filter</button>
+                <a href="{{ url_for('payments.index') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Transactions Table -->
+<div class="panel-card mb-4">
+    <div class="panel-header">
+        <h2 class="panel-title">Transactions ({{ pagination.total }})</h2>
+        <span class="small text-muted">Page {{ pagination.page }} of {{ pagination.pages or 1 }}</span>
+    </div>
+    {% if payments %}
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Txn ID</th>
+                    <th>Invoice #</th>
+                    <th>Customer</th>
+                    <th>Method</th>
+                    <th>Ref ID</th>
+                    <th class="text-end">Amount</th>
+                    <th>Status</th>
+                    <th>Date &amp; Time</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in payments %}
+                <tr>
+                    <td class="fw-semibold">
+                        <a href="{{ url_for('payments.detail', payment_id=p.id) }}" class="text-decoration-none">{{ p.payment_number }}</a>
+                    </td>
+                    <td>
+                        {% if p.sale %}
+                        <a href="{{ url_for('billing.view_invoice', sale_id=p.sale_id) }}" class="text-decoration-none">{{ p.sale.invoice_number }}</a>
+                        {% else %}
+                        <span class="text-muted small">{{ p.payment_type.replace('_', ' ') }}</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ p.customer.name if p.customer else 'Walk-in Customer' }}</td>
+                    <td><span class="badge text-bg-light border">{{ p.payment_method.replace('_', ' ') }}</span></td>
+                    <td class="small text-muted">{{ p.reference_number or '—' }}</td>
+                    <td class="text-end fw-semibold">
+                        {{ currency_symbol }}{{ "%.2f"|format(p.amount) }}
+                        {% if p.refunded_amount > 0 %}
+                        <div class="small text-danger">Ref: -{{ currency_symbol }}{{ "%.2f"|format(p.refunded_amount) }}</div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if p.status == 'ACTIVE' %}
+                        <span class="badge text-bg-success">Active</span>
+                        {% else %}
+                        <span class="badge text-bg-danger">Reversed</span>
+                        {% endif %}
+                    </td>
+                    <td class="small text-muted text-nowrap">{{ p.payment_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td class="text-end text-nowrap">
+                        <a href="{{ url_for('payments.detail', payment_id=p.id) }}" class="btn btn-outline-primary btn-sm">Details</a>
+                        <a href="{{ url_for('payments.receipt', payment_id=p.id) }}" class="btn btn-outline-secondary btn-sm">Receipt</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if pagination.pages > 1 %}
+    <div class="p-3 border-top d-flex justify-content-end">
+        <nav>
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('payments.index', page=pagination.prev_num, q=q, payment_method=payment_method, status=status_filter, date_from=date_from, date_to=date_to) }}">Previous</a>
+                </li>
+                {% for p_num in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+                    {% if p_num %}
+                    <li class="page-item {% if p_num == pagination.page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('payments.index', page=p_num, q=q, payment_method=payment_method, status=status_filter, date_from=date_from, date_to=date_to) }}">{{ p_num }}</a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+                <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('payments.index', page=pagination.next_num, q=q, payment_method=payment_method, status=status_filter, date_from=date_from, date_to=date_to) }}">Next</a>
+                </li>
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="empty-state">
+        <div class="fw-semibold text-dark mb-1">No payment transactions found</div>
+        <div class="small">Completed sales and credit repayments will appear here.</div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Recent Refunds -->
+{% if recent_refunds %}
+<div class="panel-card">
+    <div class="panel-header">
+        <h2 class="panel-title">Recent Refunds ({{ recent_refunds|length }})</h2>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Refund #</th>
+                    <th>Original Payment</th>
+                    <th>Method</th>
+                    <th class="text-end">Amount</th>
+                    <th>Reason</th>
+                    <th>Date &amp; Time</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in recent_refunds %}
+                <tr>
+                    <td class="fw-semibold">{{ r.refund_number }}</td>
+                    <td>
+                        <a href="{{ url_for('payments.detail', payment_id=r.original_payment_id) }}" class="text-decoration-none">
+                            {{ r.original_payment.payment_number }}
+                        </a>
+                    </td>
+                    <td><span class="badge text-bg-light border">{{ r.refund_method.replace('_', ' ') }}</span></td>
+                    <td class="text-end fw-semibold text-danger">-{{ currency_symbol }}{{ "%.2f"|format(r.amount) }}</td>
+                    <td class="small text-muted">{{ r.reason }}</td>
+                    <td class="small text-muted text-nowrap">{{ r.refund_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+

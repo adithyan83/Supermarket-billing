@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}Financial Reports — {{ store_name }}{% endblock %}
+{% block page_title %}Financial &amp; Profit Analysis{% endblock %}
+
+{% block content %}
+{% include "_reports_nav.html" %}
+
+<!-- Date Filters -->
+<div class="panel-card mb-4 no-print">
+    <div class="p-3">
+        <form method="GET" action="{{ url_for('reports.financial') }}" class="row g-2 align-items-end">
+            <div class="col-6 col-md-2">
+                <select name="preset" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="today" {% if preset == 'today' %}selected{% endif %}>Today</option>
+                    <option value="yesterday" {% if preset == 'yesterday' %}selected{% endif %}>Yesterday</option>
+                    <option value="week" {% if preset == 'week' %}selected{% endif %}>This Week</option>
+                    <option value="month" {% if preset == 'month' %}selected{% endif %}>This Month</option>
+                    <option value="year" {% if preset == 'year' %}selected{% endif %}>This Year</option>
+                    <option value="custom" {% if preset == 'custom' %}selected{% endif %}>Custom</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-2"><input type="date" name="date_from" value="{{ date_from }}" class="form-control form-control-sm"></div>
+            <div class="col-6 col-md-2"><input type="date" name="date_to" value="{{ date_to }}" class="form-control form-control-sm"></div>
+            <div class="col-6 col-md-3"><button type="submit" name="preset" value="custom" class="btn btn-primary btn-sm">Apply</button></div>
+            <div class="col-12 col-md-3 text-md-end small text-muted">Period: <strong>{{ period_label }}</strong></div>
+        </form>
+    </div>
+</div>
+
+<!-- Three Separate Financial Pillars -->
+<div class="row g-4 mb-4">
+    <div class="col-12 col-lg-4">
+        <div class="panel-card h-100">
+            <div class="panel-header"><h2 class="panel-title">Revenue &amp; Collections</h2></div>
+            <div class="p-3 small">
+                <div class="d-flex justify-content-between mb-2"><span>Gross Sales</span><strong>{{ currency_symbol }}{{ "%.2f"|format(metrics.gross_sales) }}</strong></div>
+                <div class="d-flex justify-content-between mb-2"><span>Discounts</span><span class="text-danger">-{{ currency_symbol }}{{ "%.2f"|format(metrics.discounts) }}</span></div>
+                <div class="d-flex justify-content-between mb-2"><span>Refunds</span><span class="text-danger">-{{ currency_symbol }}{{ "%.2f"|format(metrics.refunds) }}</span></div>
+                <div class="d-flex justify-content-between mb-2 pt-2 border-top fw-bold"><span>Net Sales</span><span class="text-primary">{{ currency_symbol }}{{ "%.2f"|format(metrics.net_sales) }}</span></div>
+                <div class="d-flex justify-content-between mb-2"><span>Actual Money Collected</span><strong class="text-success">{{ currency_symbol }}{{ "%.2f"|format(metrics.actual_collections) }}</strong></div>
+                <div class="d-flex justify-content-between"><span>Outstanding Customer Credit</span><strong class="text-warning">{{ currency_symbol }}{{ "%.2f"|format(metrics.outstanding_customer_credit) }}</strong></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-4">
+        <div class="panel-card h-100">
+            <div class="panel-header"><h2 class="panel-title">Purchases &amp; Supplier Payables</h2></div>
+            <div class="p-3 small">
+                <div class="d-flex justify-content-between mb-2"><span>Total Purchases (Period)</span><strong>{{ currency_symbol }}{{ "%.2f"|format(metrics.total_purchases) }}</strong></div>
+                <div class="d-flex justify-content-between mb-2"><span>Supplier Payments Made</span><strong class="text-success">{{ currency_symbol }}{{ "%.2f"|format(metrics.total_supplier_payments) }}</strong></div>
+                <div class="d-flex justify-content-between pt-2 border-top fw-bold"><span>Outstanding Supplier Balances</span><span class="text-danger">{{ currency_symbol }}{{ "%.2f"|format(metrics.outstanding_supplier_balances) }}</span></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-4">
+        <div class="panel-card h-100">
+            <div class="panel-header"><h2 class="panel-title">Estimated Gross Profit</h2></div>
+            <div class="p-3 small">
+                <div class="d-flex justify-content-between mb-2"><span>Net Revenue (Ex-GST)</span><strong>{{ currency_symbol }}{{ "%.2f"|format(metrics.total_rev_ex_gst) }}</strong></div>
+                <div class="d-flex justify-content-between mb-2"><span>Historical COGS (At Sale Cost)</span><span class="text-danger">-{{ currency_symbol }}{{ "%.2f"|format(metrics.total_cogs) }}</span></div>
+                <div class="d-flex justify-content-between pt-2 border-top fw-bold fs-6">
+                    <span>Estimated Gross Profit</span>
+                    <span class="text-success">{{ currency_symbol }}{{ "%.2f"|format(metrics.estimated_gross_profit) }}</span>
+                </div>
+                <div class="text-muted mt-2" style="font-size: 0.75rem;">
+                    Note: Estimated Gross Profit uses historical cost snapshots and excludes operating expenses (not Net Profit).
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts -->
+<div class="row g-4 mb-4">
+    <div class="col-12 col-lg-8">
+        <div class="panel-card h-100">
+            <div class="panel-header"><h2 class="panel-title">Purchases vs Sales Comparison</h2></div>
+            <div class="p-3"><canvas id="purVsSalesChart" height="120"></canvas></div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-4">
+        <div class="panel-card h-100">
+            <div class="panel-header"><h2 class="panel-title">Collections vs Customer Credit</h2></div>
+            <div class="p-3"><canvas id="creditVsCollChart" height="220"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<!-- Product-wise Profit -->
+<div class="panel-card">
+    <div class="panel-header"><h2 class="panel-title">Product-wise Estimated Gross Profit</h2></div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead><tr><th>Product</th><th class="text-end">Qty Sold</th><th class="text-end">Revenue (Ex-GST)</th><th class="text-end">Historical COGS</th><th class="text-end">Est. Gross Profit</th></tr></thead>
+            <tbody>
+                {% for r in profit_rows %}
+                <tr>
+                    <td class="fw-semibold">{{ r.name }}</td>
+                    <td class="text-end">{{ "%.2f"|format(r.qty) }}</td>
+                    <td class="text-end">{{ currency_symbol }}{{ "%.2f"|format(r.rev_ex_gst) }}</td>
+                    <td class="text-end text-muted">{{ currency_symbol }}{{ "%.2f"|format(r.cogs) }}</td>
+                    <td class="text-end fw-bold {% if r.profit >= 0 %}text-success{% else %}text-danger{% endif %}">{{ currency_symbol }}{{ "%.2f"|format(r.profit) }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-center text-muted py-4">No product profit data in selected period.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/chart.umd.min.js') }}"></script>
+<script>
+const CD = {{ chart_data|tojson }};
+new Chart(document.getElementById("purVsSalesChart"), {
+    type: "bar",
+    data: {
+        labels: CD.months,
+        datasets: [
+            { label: "Sales", data: CD.monthly_sales, backgroundColor: "#14532d" },
+            { label: "Purchases", data: CD.monthly_purchases, backgroundColor: "#57534e" }
+        ]
+    }
+});
+new Chart(document.getElementById("creditVsCollChart"), {
+    type: "doughnut",
+    data: {
+        labels: ["Actual Collections", "Outstanding Customer Credit"],
+        datasets: [{ data: CD.credit_vs_collections, backgroundColor: ["#14532d", "#d97706"] }]
+    }
+});
+</script>
+{% endblock %}
+

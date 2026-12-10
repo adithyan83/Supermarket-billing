@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Suppliers — {{ store_name }}{% endblock %}
+{% block page_title %}Supplier Management{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <p class="text-muted small mb-0">Manage suppliers, purchase totals, and outstanding payables.</p>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('purchases.index') }}" class="btn btn-outline-secondary btn-sm">Purchase History</a>
+        <a href="{{ url_for('purchases.supplier_payments') }}" class="btn btn-outline-primary btn-sm">Supplier Payments</a>
+        <a href="{{ url_for('purchases.add_supplier') }}" class="btn btn-primary btn-sm">+ Add Supplier</a>
+    </div>
+</div>
+
+<div class="panel-card mb-4">
+    <div class="p-3">
+        <form method="GET" action="{{ url_for('purchases.suppliers') }}" class="row g-2 align-items-end">
+            <div class="col-12 col-md-9">
+                <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search supplier by name, contact person, phone, or ID...">
+            </div>
+            <div class="col-12 col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Search</button>
+                <a href="{{ url_for('purchases.suppliers') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="panel-card">
+    <div class="panel-header">
+        <h2 class="panel-title">Suppliers ({{ pagination.total }})</h2>
+        <span class="small text-muted">Page {{ pagination.page }} of {{ pagination.pages or 1 }}</span>
+    </div>
+    {% if suppliers %}
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Supplier</th>
+                    <th>Contact</th>
+                    <th>Phone</th>
+                    <th class="text-end">Total Purchases</th>
+                    <th class="text-end">Outstanding Payable</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in suppliers %}
+                <tr>
+                    <td class="text-muted fw-semibold">#{{ s.id }}</td>
+                    <td>
+                        <a href="{{ url_for('purchases.supplier_profile', supplier_id=s.id) }}" class="fw-semibold text-decoration-none">{{ s.name }}</a>
+                        {% if s.gst_number %}<div class="small text-muted">GSTIN: {{ s.gst_number }}</div>{% endif %}
+                    </td>
+                    <td class="small">{{ s.contact_person or '—' }}</td>
+                    <td>{{ s.phone or '—' }}</td>
+                    <td class="text-end">{{ currency_symbol }}{{ "%.2f"|format(purchase_totals.get(s.id, 0)) }}</td>
+                    <td class="text-end fw-bold {% if s.current_balance > 0 %}text-danger{% else %}text-success{% endif %}">
+                        {{ currency_symbol }}{{ "%.2f"|format(s.current_balance) }}
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a href="{{ url_for('purchases.supplier_profile', supplier_id=s.id) }}" class="btn btn-outline-primary btn-sm">Profile / Ledger</a>
+                        <a href="{{ url_for('purchases.edit_supplier', supplier_id=s.id) }}" class="btn btn-outline-secondary btn-sm">Edit</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="fw-semibold text-dark mb-1">No suppliers found</div>
+        <div class="small mb-3">Add your first supplier to begin recording stock purchases.</div>
+        <a href="{{ url_for('purchases.add_supplier') }}" class="btn btn-primary btn-sm">+ Add Supplier</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}{{ 'Edit Customer' if mode == 'edit' else 'Add Customer' }} — {{ store_name }}{% endblock %}
+{% block page_title %}{{ 'Edit Customer' if mode == 'edit' else 'Register New Customer' }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-7">
+        <div class="panel-card">
+            <div class="panel-header">
+                <h2 class="panel-title">{{ 'Edit Customer #' ~ customer.id if mode == 'edit' else 'Customer Information' }}</h2>
+                <a href="{{ url_for('customers.index') }}" class="btn btn-outline-secondary btn-sm">Back to Customers</a>
+            </div>
+            <div class="p-4">
+                <form method="POST" novalidate>
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Full Name <span class="text-danger">*</span></label>
+                            <input type="text" name="name" class="form-control" required
+                                   value="{{ form_data.get('name', customer.name if customer else '') }}"
+                                   placeholder="e.g., Ramesh Kumar">
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">Phone Number</label>
+                            <input type="text" name="phone" class="form-control"
+                                   value="{{ form_data.get('phone', customer.phone or '' if customer else '') }}"
+                                   placeholder="e.g., 9876543210">
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">Email (Optional)</label>
+                            <input type="email" name="email" class="form-control"
+                                   value="{{ form_data.get('email', customer.email or '' if customer else '') }}"
+                                   placeholder="customer@example.com">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Address</label>
+                            <textarea name="address" rows="2" class="form-control"
+                                      placeholder="Street, area, city">{{ form_data.get('address', customer.address or '' if customer else '') }}</textarea>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">Credit Limit ({{ currency_symbol }})</label>
+                            <input type="number" step="0.01" min="0" name="credit_limit" class="form-control"
+                                   value="{{ form_data.get('credit_limit', customer.credit_limit if customer else '0.00') }}">
+                            <div class="form-text">Set 0.00 for no fixed credit cap.</div>
+                        </div>
+                        {% if mode == 'edit' %}
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-semibold">Current Outstanding Balance</label>
+                            <input type="text" class="form-control" value="{{ currency_symbol }}{{ "%.2f"|format(customer.current_balance) }}" disabled>
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+                        <a href="{{ url_for('customers.index') }}" class="btn btn-outline-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-primary">
+                            {{ 'Save Changes' if mode == 'edit' else 'Register Customer' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

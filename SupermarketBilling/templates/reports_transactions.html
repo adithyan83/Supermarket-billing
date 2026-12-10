@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}Transaction Report — {{ store_name }}{% endblock %}
+{% block page_title %}Centralized Transaction Report{% endblock %}
+
+{% block content %}
+{% include "_reports_nav.html" %}
+
+<div class="panel-card mb-4 no-print">
+    <div class="p-3">
+        <form method="GET" action="{{ url_for('reports.transactions') }}" class="row g-2 align-items-end">
+            <div class="col-12 col-md-3">
+                <label class="form-label small fw-semibold text-muted mb-1">Search</label>
+                <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Ref #, Party, Ext Ref...">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold text-muted mb-1">Type</label>
+                <select name="tx_type" class="form-select form-select-sm">
+                    <option value="all" {% if tx_type == 'ALL' %}selected{% endif %}>All Types</option>
+                    <option value="SALE" {% if tx_type == 'SALE' %}selected{% endif %}>Sales</option>
+                    <option value="PAYMENT" {% if tx_type == 'PAYMENT' %}selected{% endif %}>Sale Payments</option>
+                    <option value="REPAYMENT" {% if tx_type == 'REPAYMENT' %}selected{% endif %}>Customer Repayments</option>
+                    <option value="REFUND" {% if tx_type == 'REFUND' %}selected{% endif %}>Refunds</option>
+                    <option value="PURCHASE" {% if tx_type == 'PURCHASE' %}selected{% endif %}>Purchases</option>
+                    <option value="SUPPLIER_PAYMENT" {% if tx_type == 'SUPPLIER_PAYMENT' %}selected{% endif %}>Supplier Payments</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold text-muted mb-1">Method</label>
+                <select name="payment_method" class="form-select form-select-sm">
+                    <option value="">All</option>
+                    <option value="CASH" {% if payment_method == 'CASH' %}selected{% endif %}>Cash</option>
+                    <option value="UPI" {% if payment_method == 'UPI' %}selected{% endif %}>UPI</option>
+                    <option value="DEBIT_CARD" {% if payment_method == 'DEBIT_CARD' %}selected{% endif %}>Debit Card</option>
+                    <option value="CREDIT_CARD" {% if payment_method == 'CREDIT_CARD' %}selected{% endif %}>Credit Card</option>
+                    <option value="BANK_TRANSFER" {% if payment_method == 'BANK_TRANSFER' %}selected{% endif %}>Bank Transfer</option>
+                    <option value="CHEQUE" {% if payment_method == 'CHEQUE' %}selected{% endif %}>Cheque</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-1"><input type="date" name="date_from" value="{{ date_from }}" class="form-control form-control-sm"></div>
+            <div class="col-6 col-md-2"><input type="date" name="date_to" value="{{ date_to }}" class="form-control form-control-sm"></div>
+            <div class="col-12 col-md-2 d-flex gap-1">
+                <button type="submit" name="preset" value="custom" class="btn btn-primary btn-sm flex-grow-1">Filter</button>
+                <a href="{{ url_for('reports.transactions') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="panel-card">
+    <div class="panel-header"><h2 class="panel-title">All Transactions ({{ records|length }})</h2><span class="small text-muted">{{ period_label }}</span></div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead><tr><th>Date &amp; Time</th><th>Type</th><th>Reference #</th><th>Party</th><th>Method</th><th>Ext Ref</th><th class="text-end">Amount</th><th>Status</th></tr></thead>
+            <tbody>
+                {% for r in records %}
+                <tr>
+                    <td class="small text-muted text-nowrap">{{ r.dt.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td><span class="badge text-bg-light border">{{ r.type.replace('_', ' ') }}</span></td>
+                    <td class="fw-semibold">{{ r.ref }}</td>
+                    <td>{{ r.party }}</td>
+                    <td class="small">{{ r.method }}</td>
+                    <td class="small text-muted">{{ r.ext_ref or '—' }}</td>
+                    <td class="text-end fw-semibold {% if r.amount < 0 %}text-danger{% endif %}">{{ currency_symbol }}{{ "%.2f"|format(r.amount) }}</td>
+                    <td><span class="badge text-bg-light border">{{ r.status }}</span></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="text-center text-muted py-4">No transactions found in selected period.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+

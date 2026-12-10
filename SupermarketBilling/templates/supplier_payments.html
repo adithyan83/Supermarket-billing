@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}Supplier Payments — {{ store_name }}{% endblock %}
+{% block page_title %}Supplier Payments{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <p class="text-muted small mb-0">Record full or partial payments to suppliers (Cash, UPI, Bank Transfer, Cheque).</p>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('purchases.suppliers') }}" class="btn btn-outline-secondary btn-sm">Suppliers</a>
+        <a href="{{ url_for('purchases.index') }}" class="btn btn-outline-secondary btn-sm">Purchase History</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Record Payment Form -->
+    <div class="col-12 col-lg-5">
+        <div class="panel-card">
+            <div class="panel-header"><h2 class="panel-title">Record Supplier Payment</h2></div>
+            <div class="p-3">
+                <form method="POST" action="{{ url_for('purchases.supplier_payments') }}"
+                      onsubmit="return confirm('Confirm recording this supplier payment?');">
+                    <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Supplier <span class="text-danger">*</span></label>
+                        <select name="supplier_id" id="spSupplierSelect" class="form-select form-select-sm" required onchange="onSpSupplierChange()">
+                            <option value="" data-balance="0.00">Select supplier with outstanding balance...</option>
+                            {% for s in suppliers_with_due %}
+                            <option value="{{ s.id }}" data-balance="{{ "%.2f"|format(s.current_balance) }}"
+                                    {% if selected_supplier_id == s.id %}selected{% endif %}>
+                                {{ s.name }} — Due: {{ currency_symbol }}{{ "%.2f"|format(s.current_balance) }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Link to Specific Purchase (Optional)</label>
+                        <select name="purchase_id" id="spPurchaseSelect" class="form-select form-select-sm">
+                            <option value="">General Supplier Account Payment</option>
+                            {% for p in unpaid_purchases %}
+                            <option value="{{ p.id }}" data-supplier="{{ p.supplier_id }}" data-due="{{ "%.2f"|format(p.due_amount) }}"
+                                    {% if selected_purchase_id == p.id %}selected{% endif %}>
+                                {{ p.purchase_number }} ({{ p.supplier.name }}) — Due: {{ currency_symbol }}{{ "%.2f"|format(p.due_amount) }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Payment Method <span class="text-danger">*</span></label>
+                            <select name="payment_method" class="form-select form-select-sm" required>
+                                <option value="CASH">Cash</option>
+                                <option value="UPI">UPI</option>
+                                <option value="BANK_TRANSFER">Bank Transfer</option>
+                                <option value="CHEQUE">Cheque</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Amount ({{ currency_symbol }}) <span class="text-danger">*</span></label>
+                            <input type="number" step="0.01" min="0.01" name="amount" id="spAmountInput" class="form-control form-control-sm" required>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Reference / Cheque / UTR #</label>
+                        <input type="text" name="reference_number" class="form-control form-control-sm" placeholder="Optional reference">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Notes</label>
+                        <input type="text" name="notes" class="form-control form-control-sm" placeholder="Optional remark">
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-sm w-100" {% if not suppliers_with_due %}disabled{% endif %}>
+                        Record Supplier Payment
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Payment History -->
+    <div class="col-12 col-lg-7">
+        <div class="panel-card">
+            <div class="panel-header"><h2 class="panel-title">Supplier Payment History ({{ recent_payments|length }})</h2></div>
+            {% if recent_payments %}
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr><th>Payment #</th><th>Date</th><th>Supplier</th><th>Purchase</th><th>Method</th><th class="text-end">Amount</th><th>Status</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for sp in recent_payments %}
+                        <tr>
+                            <td class="fw-semibold">{{ sp.payment_number }}</td>
+                            <td class="small text-muted">{{ sp.payment_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                            <td><a href="{{ url_for('purchases.supplier_profile', supplier_id=sp.supplier_id) }}" class="text-decoration-none">{{ sp.supplier.name }}</a></td>
+                            <td class="small">{% if sp.purchase %}<a href="{{ url_for('purchases.detail', purchase_id=sp.purchase_id) }}">{{ sp.purchase.purchase_number }}</a>{% else %}—{% endif %}</td>
+                            <td><span class="badge text-bg-light border">{{ sp.payment_method.replace('_', ' ') }}</span></td>
+                            <td class="text-end fw-semibold text-success">{{ currency_symbol }}{{ "%.2f"|format(sp.amount) }}</td>
+                            <td><span class="badge text-bg-light border">{{ sp.status }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state"><div class="small">No supplier payments recorded yet.</div></div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function onSpSupplierChange() {
+    const sel = document.getElementById("spSupplierSelect");
+    const opt = sel.options[sel.selectedIndex];
+    const bal = opt ? (opt.dataset.balance || "0.00") : "0.00";
+    const amt = document.getElementById("spAmountInput");
+    if (parseFloat(bal) > 0 && !amt.value) {
+        amt.value = bal;
+    }
+}
+onSpSupplierChange();
+</script>
+{% endblock %}
+

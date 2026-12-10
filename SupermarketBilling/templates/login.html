@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign In — {{ store_name }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="bg-light d-flex align-items-center justify-content-center min-vh-100 p-3">
+<div class="panel-card" style="max-width: 420px; width: 100%;">
+    <div class="p-4">
+        <div class="text-center mb-4">
+            <div class="brand-icon mx-auto mb-2" style="width: 46px; height: 46px;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22">
+                    <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+                    <line x1="3" y1="6" x2="21" y2="6"></line>
+                    <path d="M16 10a4 4 0 0 1-8 0"></path>
+                </svg>
+            </div>
+            <h1 class="h4 fw-bold mb-1">{{ store_name }}</h1>
+            <p class="small text-muted mb-0">POS Billing &amp; Store Management</p>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                <div class="alert alert-{{ category }} py-2 small mb-3">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <form method="POST">
+            <div class="mb-3">
+                <label class="form-label small fw-semibold">Username</label>
+                <input type="text" name="username" class="form-control" autofocus required placeholder="admin / cashier / inventory">
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-semibold">Password</label>
+                <input type="password" name="password" class="form-control" required>
+            </div>
+            <button type="submit" class="btn btn-primary w-100 fw-semibold">Sign In</button>
+        </form>
+
+        <div class="mt-4 pt-3 border-top small text-muted">
+            <div class="fw-semibold mb-1">Default Accounts (change after setup):</div>
+            <div>Admin: <code>admin</code> / <code>admin123</code></div>
+            <div>Cashier: <code>cashier</code> / <code>cashier123</code></div>
+            <div>Inventory: <code>inventory</code> / <code>inventory123</code></div>
+        </div>
+    </div>
+</div>
+</body>
+</html>
+

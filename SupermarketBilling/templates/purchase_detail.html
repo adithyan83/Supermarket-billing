@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block title %}Purchase {{ purchase.purchase_number }} — {{ store_name }}{% endblock %}
+{% block page_title %}Purchase {{ purchase.purchase_number }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <a href="{{ url_for('purchases.index') }}" class="btn btn-outline-secondary btn-sm">Back to Purchases</a>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('purchases.purchase_pdf', purchase_id=purchase.id) }}" class="btn btn-outline-primary btn-sm">Download PDF Report</a>
+        {% if purchase.status == 'COMPLETED' and purchase.due_amount > 0 %}
+        <a href="{{ url_for('purchases.supplier_payments', supplier_id=purchase.supplier_id, purchase_id=purchase.id) }}" class="btn btn-success btn-sm">Record Payment</a>
+        {% endif %}
+        {% if purchase.status != 'CANCELLED' and (not current_user or current_user.role == 'ADMIN') %}
+        <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#cancelPurchaseModal">Cancel Purchase</button>
+        {% endif %}
+    </div>
+</div>
+
+{% if purchase.status == 'CANCELLED' %}
+<div class="alert alert-danger mb-4">
+    <strong>CANCELLED PURCHASE</strong> — Cancelled on {{ purchase.cancelled_at.strftime('%Y-%m-%d %H:%M') if purchase.cancelled_at else '' }}.
+    Reason: {{ purchase.cancellation_reason }}
+</div>
+{% endif %}
+
+<div class="panel-card mb-4">
+    <div class="p-4">
+        <div class="row g-3">
+            <div class="col-12 col-md-6">
+                <div class="small text-muted text-uppercase fw-semibold">Supplier</div>
+                <div class="h5 fw-bold mb-1">
+                    <a href="{{ url_for('purchases.supplier_profile', supplier_id=purchase.supplier_id) }}" class="text-decoration-none">
+                        {{ purchase.supplier.name }}
+                    </a>
+                </div>
+                <div class="small text-muted">Supplier Inv #: {{ purchase.supplier_invoice_number or '—' }}</div>
+                <div class="small text-muted">Date: {{ purchase.purchase_date.strftime('%Y-%m-%d %H:%M') }}</div>
+            </div>
+            <div class="col-12 col-md-6 text-md-end">
+                <div class="small text-muted text-uppercase fw-semibold">Grand Total</div>
+                <div class="fs-2 fw-bold text-primary">{{ currency_symbol }}{{ "%.2f"|format(purchase.total_amount) }}</div>
+                <div class="small">
+                    Paid: <strong class="text-success">{{ currency_symbol }}{{ "%.2f"|format(purchase.paid_amount) }}</strong> ·
+                    Due: <strong class="text-danger">{{ currency_symbol }}{{ "%.2f"|format(purchase.due_amount) }}</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="panel-card mb-4">
+    <div class="panel-header"><h2 class="panel-title">Purchased Items ({{ purchase.items|length }})</h2></div>
+    <div class="table-responsive">
+        <table class="table table-bordered mb-0">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Product</th>
+                    <th class="text-end">Qty</th>
+                    <th class="text-end">Unit Cost</th>
+                    <th class="text-end">Disc</th>
+                    <th class="text-end">GST %</th>
+                    <th class="text-end">GST Amt</th>
+                    <th class="text-end">Line Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in purchase.items %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td class="fw-semibold">{{ item.product_name_snapshot }}</td>
+                    <td class="text-end">{{ "%.2f"|format(item.quantity) }} {{ item.unit_snapshot }}</td>
+                    <td class="text-end">{{ currency_symbol }}{{ "%.2f"|format(item.unit_cost) }}</td>
+                    <td class="text-end">{{ currency_symbol }}{{ "%.2f"|format(item.discount_amount) }}</td>
+                    <td class="text-end">{{ "%.1f"|format(item.tax_rate_snapshot) }}%</td>
+                    <td class="text-end">{{ currency_symbol }}{{ "%.2f"|format(item.tax_amount) }}</td>
+                    <td class="text-end fw-semibold">{{ currency_symbol }}{{ "%.2f"|format(item.line_total) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="panel-card">
+    <div class="panel-header"><h2 class="panel-title">Supplier Payments ({{ payments|length }})</h2></div>
+    {% if payments %}
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr><th>Payment #</th><th>Date</th><th>Method</th><th>Ref #</th><th class="text-end">Amount</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+                {% for sp in payments %}
+                <tr>
+                    <td class="fw-semibold">{{ sp.payment_number }}</td>
+                    <td class="small text-muted">{{ sp.payment_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td><span class="badge text-bg-light border">{{ sp.payment_method.replace('_', ' ') }}</span></td>
+                    <td class="small text-muted">{{ sp.reference_number or '—' }}</td>
+                    <td class="text-end fw-semibold text-success">{{ currency_symbol }}{{ "%.2f"|format(sp.amount) }}</td>
+                    <td>
+                        {% if sp.status == 'ACTIVE' %}<span class="badge text-bg-success">Active</span>
+                        {% else %}<span class="badge text-bg-danger">Reversed</span>{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state"><div class="small">No payments recorded for this purchase yet.</div></div>
+    {% endif %}
+</div>
+
+{% if purchase.status != 'CANCELLED' %}
+<div class="modal fade" id="cancelPurchaseModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="POST" action="{{ url_for('purchases.cancel_purchase', purchase_id=purchase.id) }}">
+                <div class="modal-header">
+                    <h5 class="modal-title">Cancel Purchase {{ purchase.purchase_number }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="small text-muted">Cancelling this purchase will reverse the purchased stock quantities and update the supplier ledger.</p>
+                    <label class="form-label small fw-semibold">Cancellation Reason <span class="text-danger">*</span></label>
+                    <input type="text" name="reason" class="form-control" required placeholder="Reason for cancelling purchase">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-danger btn-sm">Confirm Cancellation</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+

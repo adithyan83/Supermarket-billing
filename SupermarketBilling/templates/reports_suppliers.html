@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block title %}Supplier Reports — {{ store_name }}{% endblock %}
+{% block page_title %}Supplier Reports{% endblock %}
+
+{% block content %}
+{% include "_reports_nav.html" %}
+
+<div class="panel-card mb-4 no-print">
+    <div class="p-3">
+        <form method="GET" action="{{ url_for('reports.suppliers') }}" class="row g-2 align-items-end">
+            <div class="col-12 col-md-4">
+                <label class="form-label small fw-semibold text-muted mb-1">Supplier</label>
+                <select name="supplier_id" class="form-select form-select-sm">
+                    <option value="">All Suppliers</option>
+                    {% for s in all_suppliers %}
+                    <option value="{{ s.id }}" {% if selected_supplier_id == s.id %}selected{% endif %}>{{ s.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-3"><input type="date" name="date_from" value="{{ date_from }}" class="form-control form-control-sm"></div>
+            <div class="col-6 col-md-3"><input type="date" name="date_to" value="{{ date_to }}" class="form-control form-control-sm"></div>
+            <div class="col-12 col-md-2 d-flex gap-1">
+                <button type="submit" name="preset" value="custom" class="btn btn-primary btn-sm flex-grow-1">Filter</button>
+                <a href="{{ url_for('reports.suppliers') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><div class="stat-card"><div class="stat-label">Suppliers</div><div class="stat-value">{{ summary.total_suppliers }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card"><div class="stat-label">Total Purchases</div><div class="stat-value">{{ currency_symbol }}{{ "%.2f"|format(summary.total_purchased) }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card"><div class="stat-label">Payments Made</div><div class="stat-value text-success">{{ currency_symbol }}{{ "%.2f"|format(summary.total_paid) }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat-card"><div class="stat-label">Outstanding Payables</div><div class="stat-value text-danger">{{ currency_symbol }}{{ "%.2f"|format(summary.total_outstanding) }}</div></div></div>
+</div>
+
+<div class="panel-card mb-4">
+    <div class="panel-header"><h2 class="panel-title">Supplier-wise Purchases ({{ period_label }})</h2></div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead><tr><th>Supplier</th><th>Phone</th><th class="text-end">Purchases</th><th class="text-end">Total</th><th class="text-end">Outstanding</th></tr></thead>
+            <tbody>
+                {% for r in supplier_summary %}
+                <tr>
+                    <td class="fw-semibold">{{ r.supplier.name }}</td>
+                    <td>{{ r.supplier.phone or '—' }}</td>
+                    <td class="text-end">{{ r.count }}</td>
+                    <td class="text-end fw-semibold">{{ currency_symbol }}{{ "%.2f"|format(r.total) }}</td>
+                    <td class="text-end text-danger">{{ currency_symbol }}{{ "%.2f"|format(r.supplier.current_balance) }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-center text-muted py-4">No supplier purchases in selected period.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="panel-card">
+    <div class="panel-header"><h2 class="panel-title">Supplier Payments ({{ supplier_payments|length }})</h2></div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead><tr><th>Payment #</th><th>Date</th><th>Supplier</th><th>Method</th><th class="text-end">Amount</th></tr></thead>
+            <tbody>
+                {% for sp in supplier_payments %}
+                <tr>
+                    <td class="fw-semibold">{{ sp.payment_number }}</td>
+                    <td class="small text-muted">{{ sp.payment_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td>{{ sp.supplier.name }}</td>
+                    <td>{{ sp.payment_method.replace('_', ' ') }}</td>
+                    <td class="text-end text-success fw-semibold">{{ currency_symbol }}{{ "%.2f"|format(sp.amount) }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-center text-muted py-4">No supplier payments in selected period.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+

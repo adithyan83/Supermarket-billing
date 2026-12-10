@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{{ store_name }}{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<div class="app-shell">
+    <!-- Collapsible Deep Forest Green Sidebar -->
+    <aside class="sidebar" id="appSidebar">
+        <div class="sidebar-brand">
+            <div class="brand-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+                    <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+                    <line x1="3" y1="6" x2="21" y2="6"></line>
+                    <path d="M16 10a4 4 0 0 1-8 0"></path>
+                </svg>
+            </div>
+            <div class="brand-text">
+                <div class="brand-title">{{ store_name }}</div>
+                <div class="brand-subtitle">Retail POS Suite</div>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav">
+            {% set user_role = current_user.role if current_user else 'ADMIN' %}
+
+            <div class="nav-section-label">Operations</div>
+            <a href="{{ url_for('dashboard.index') }}" class="sidebar-link {% if active_nav == 'dashboard' %}active{% endif %}" data-bs-toggle="tooltip" title="Dashboard">
+                <span class="sidebar-link-main">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"></rect><rect x="14" y="3" width="7" height="5"></rect><rect x="14" y="12" width="7" height="9"></rect><rect x="3" y="16" width="7" height="5"></rect></svg>
+                    <span class="sidebar-label">Dashboard</span>
+                </span>
+            </a>
+
+            {% if user_role in ('ADMIN', 'CASHIER') %}
+            <a href="{{ url_for('billing.index') }}" class="sidebar-link {% if active_nav == 'billing' %}active{% endif %}" data-bs-toggle="tooltip" title="Billing / POS">
+                <span class="sidebar-link-main">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+                    <span class="sidebar-label">Billing / POS</span>
+                </span>
+            </a>
+            {% endif %}
+
+            {% if user_role in ('ADMIN', 'INVENTORY_MANAGER') %}
+            <div class="nav-section-label">Catalog &amp; Stock</div>
+            <a href="{{ url_for('products.index') }}" class="sidebar-link {% if active_nav == 'products' %}active{% endif %}" data-bs-toggle="tooltip" title="Products">
+                <span class="sidebar-link-main">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+                    <span class="sidebar-label">Products</span>
+                </span>
+            </a>
+
+            <a href="{{ url_for('products.inventory') }}" class="sidebar-link {% if active_nav == 'inventory' %}active{% endif %}" data-bs-toggle="tooltip" title="Inventory">
+                <span class="sidebar-link-main">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+                    <span class="sidebar-label">Inventory</span>
+                </span>
+            </a>
+            {% endif %}
+
+            {% if user_role in ('ADMIN', 'CASHIER') %}
+            <div class="nav-section-label">Accounts</div>
+            <a href="{{ url_for('customers.index') }}" class="sidebar-link {% if active_nav == 'customers' and request.path != '/customers/repayments' %}active{% endif %}" data-bs-toggle="tooltip" title="Customers">
+                <span class="sidebar-link-main">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                    <span class="sidebar-label">Customers</span>
+                </span>
+            </a>
+
+            <a href="{{ url_for('customers.repayments') }}" class="sidebar-link {% if request.path == '/customers/repayments' %}active{% endif %}" data-bs-toggle="tooltip" title="Credit Management">
+                <span class="sidebar-link-main">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1v22"></path><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                    <span class="sidebar-label">Credit Management</span>
+                </span>
+            </a>
+            {% endif %}
+
+            {% if user_role in ('ADMIN', 'INVENTORY_MANAGER') %}
+            <div class="nav-section-label">Supply</div>
+            <a href="{{ url_for('purchases.index') }}" class="sidebar-link {% if active_nav == 'purchases' and '/suppliers' not in request.path %}active{% endif %}" data-bs-toggle="tooltip" title="Purchases">
+                <span class="sidebar-link-main">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line></svg>
+                    <span class="sidebar-label">Purchases</span>
+                </span>
+            </a>
+
+            <a href="{{ url_for('purchases.suppliers') }}" class="sidebar-link {% if '/purchases/suppliers' in request.path %}active{% endif %}" data-bs-toggle="tooltip" title="Suppliers">
+                <span class="sidebar-link-main">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+                    <span class="sidebar-label">Suppliers</span>
+                </span>
+            </a>
+            {% endif %}
+
+            {% if user_role in ('ADMIN', 'CASHIER') %}
+            <div class="nav-section-label">Finance</div>
+            <a href="{{ url_for('payments.index') }}" class="sidebar-link {% if active_nav == 'payments' %}active{% endif %}" data-bs-toggle="tooltip" title="Transactions">
+                <span class="sidebar-link-main">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                    <span class="sidebar-label">Transactions</span>
+                </span>
+            </a>
+            {% endif %}
+
+            {% if user_role == 'ADMIN' %}
+            <a href="{{ url_for('reports.sales') }}" class="sidebar-link {% if active_nav == 'reports' %}active{% endif %}" data-bs-toggle="tooltip" title="Reports">
+                <span class="sidebar-link-main">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+                    <span class="sidebar-label">Reports</span>
+                </span>
+            </a>
+
+            <div class="nav-section-label">Settings</div>
+            <a href="{{ url_for('backups.index') }}" class="sidebar-link {% if active_nav == 'backups' %}active{% endif %}" data-bs-toggle="tooltip" title="Backups & Recovery">
+                <span class="sidebar-link-main">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
+                    <span class="sidebar-label">Backups</span>
+                </span>
+            </a>
+            <a href="{{ url_for('auth.users') }}" class="sidebar-link {% if active_nav == 'users' %}active{% endif %}" data-bs-toggle="tooltip" title="Settings & Users">
+                <span class="sidebar-link-main">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                    <span class="sidebar-label">Settings</span>
+                </span>
+            </a>
+            {% endif %}
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="sidebar-footer-expanded">
+                <div class="fw-semibold text-white">Counter #1</div>
+                <div>Offline SQLite POS</div>
+            </div>
+        </div>
+    </aside>
+
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- Main Wrapper -->
+    <div class="main-wrapper">
+        <header class="topbar">
+            <div class="topbar-left">
+                <button class="btn btn-outline-secondary btn-sm d-none d-lg-inline-flex" type="button" id="sidebarCollapseBtn" title="Toggle Sidebar">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                </button>
+                <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button" id="sidebarToggle" aria-label="Toggle navigation">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                </button>
+                <div>
+                    <h1 class="topbar-title">{% block page_title %}Dashboard{% endblock %}</h1>
+                    <div class="topbar-breadcrumb">{% block breadcrumb %}{{ store_name }} / Workspace{% endblock %}</div>
+                </div>
+            </div>
+
+            <div class="topbar-right">
+                {% if not current_user or current_user.role in ('ADMIN', 'INVENTORY_MANAGER') %}
+                <form method="GET" action="{{ url_for('products.index') }}" class="global-search-form d-none d-md-block">
+                    <div class="input-group input-group-sm">
+                        <input type="text" name="q" class="form-control" placeholder="Quick find product...">
+                        <button class="btn btn-outline-secondary" type="submit">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        </button>
+                    </div>
+                </form>
+
+                <a href="{{ url_for('products.inventory', stock='low') }}" class="notif-btn" title="Low-stock alerts">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                    {% if low_stock_badge and low_stock_badge > 0 %}
+                    <span class="notif-count">{{ low_stock_badge }}</span>
+                    {% endif %}
+                </a>
+                {% endif %}
+
+                <span id="posLiveClock" class="small text-muted d-none d-xl-inline text-nowrap"></span>
+
+                {% if current_user %}
+                <div class="dropdown">
+                    <button class="btn btn-outline-secondary btn-sm dropdown-toggle d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="fw-semibold">{{ current_user.full_name }}</span>
+                        <span class="badge text-bg-primary">{{ current_user.role.replace('_', ' ') }}</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                        <li><span class="dropdown-item-text small text-muted">Signed in as <strong>{{ current_user.username }}</strong></span></li>
+                        {% if current_user.role == 'ADMIN' %}
+                        <li><a class="dropdown-item small" href="{{ url_for('auth.users') }}">Settings &amp; Users</a></li>
+                        <li><a class="dropdown-item small" href="{{ url_for('backups.index') }}">Database Backups</a></li>
+                        {% endif %}
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item small text-danger" href="{{ url_for('auth.logout') }}">Sign Out</a></li>
+                    </ul>
+                </div>
+                {% endif %}
+            </div>
+        </header>
+
+        <main class="content-area">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} alert-dismissible fade show py-2 small mb-3" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+
+<!-- Toast Container for JS Micro-Interactions -->
+<div class="toast-container position-fixed bottom-0 end-0 p-3" id="posToastContainer" style="z-index: 1080;"></div>
+
+<script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

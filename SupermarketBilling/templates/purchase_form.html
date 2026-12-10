@@ -1,0 +1,320 @@
+{% extends "base.html" %}
+
+{% block title %}New Purchase — {{ store_name }}{% endblock %}
+{% block page_title %}Purchase Entry{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <p class="text-muted small mb-0">Record stock purchases from suppliers and update inventory automatically.</p>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('purchases.add_supplier') }}" class="btn btn-outline-primary btn-sm">+ New Supplier</a>
+        <a href="{{ url_for('purchases.index') }}" class="btn btn-outline-secondary btn-sm">Purchase History</a>
+    </div>
+</div>
+
+<div id="purchaseAlertBox"></div>
+
+<div class="row g-4">
+    <!-- Left: Product Search & Purchase Items -->
+    <div class="col-12 col-xl-8">
+        <div class="panel-card mb-3">
+            <div class="p-3">
+                <label class="form-label small fw-semibold text-muted mb-1">Add Product (Search by Name, Barcode, or SKU)</label>
+                <input type="text" id="purSearchInput" class="form-control form-control-sm" placeholder="Type product name or scan barcode...">
+                <div id="purSearchResults" class="mt-2 d-none"></div>
+            </div>
+        </div>
+
+        <div class="panel-card">
+            <div class="panel-header">
+                <h2 class="panel-title">Purchase Items (<span id="purItemCount">0</span>)</h2>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th style="width: 90px;">Qty</th>
+                            <th style="width: 110px;">Unit Cost</th>
+                            <th style="width: 85px;">GST %</th>
+                            <th style="width: 90px;">Disc ({{ currency_symbol }})</th>
+                            <th class="text-center">Update Cost?</th>
+                            <th class="text-end">Line Total</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="purItemsBody">
+                        <tr>
+                            <td colspan="8" class="text-center text-muted py-5">
+                                Search and add products above to build this purchase.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right: Supplier, Totals & Initial Payment -->
+    <div class="col-12 col-xl-4">
+        <div class="panel-card mb-3">
+            <div class="panel-header"><h2 class="panel-title">Supplier Details</h2></div>
+            <div class="p-3">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Supplier <span class="text-danger">*</span></label>
+                    <select id="purSupplierSelect" class="form-select form-select-sm" required>
+                        <option value="">Select supplier...</option>
+                        {% for s in suppliers %}
+                        <option value="{{ s.id }}">{{ s.name }}{% if s.phone %} ({{ s.phone }}){% endif %}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-0">
+                    <label class="form-label small fw-semibold">Supplier Invoice #</label>
+                    <input type="text" id="purSupplierInv" class="form-control form-control-sm" placeholder="e.g., SUP-INV-104">
+                </div>
+            </div>
+        </div>
+
+        <div class="panel-card mb-3">
+            <div class="panel-header"><h2 class="panel-title">Purchase Summary</h2></div>
+            <div class="p-3">
+                <div class="d-flex justify-content-between small mb-2">
+                    <span class="text-muted">Subtotal</span>
+                    <span id="purSubtotal" class="fw-semibold">{{ currency_symbol }}0.00</span>
+                </div>
+                <div class="d-flex justify-content-between small mb-2">
+                    <span class="text-muted">Item Discounts</span>
+                    <span id="purItemDisc" class="text-danger">-{{ currency_symbol }}0.00</span>
+                </div>
+                <div class="d-flex justify-content-between small mb-2">
+                    <span class="text-muted">Total GST</span>
+                    <span id="purTax" class="fw-semibold">{{ currency_symbol }}0.00</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center small mb-2">
+                    <span class="text-muted">Bill Discount ({{ currency_symbol }})</span>
+                    <input type="number" step="0.01" min="0" value="0.00" id="purBillDisc"
+                           class="form-control form-control-sm text-end" style="width: 105px;" oninput="recalcPurchase()">
+                </div>
+                <hr class="my-2">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="fw-bold fs-5">Grand Total</span>
+                    <span id="purGrandTotal" class="fw-bold fs-4 text-primary">{{ currency_symbol }}0.00</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel-card">
+            <div class="panel-header"><h2 class="panel-title">Initial Payment (Optional)</h2></div>
+            <div class="p-3">
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Method</label>
+                        <select id="purPayMethod" class="form-select form-select-sm">
+                            <option value="CASH">Cash</option>
+                            <option value="UPI">UPI</option>
+                            <option value="BANK_TRANSFER">Bank Transfer</option>
+                            <option value="CHEQUE">Cheque</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Paid Amount</label>
+                        <input type="number" step="0.01" min="0" value="0.00" id="purPaidAmount" class="form-control form-control-sm text-end">
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Payment Ref #</label>
+                    <input type="text" id="purPayRef" class="form-control form-control-sm" placeholder="UTR / Cheque / Ref #">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Notes</label>
+                    <input type="text" id="purNotes" class="form-control form-control-sm" placeholder="Optional remark">
+                </div>
+                <button type="button" id="savePurchaseBtn" class="btn btn-primary w-100 fw-semibold" onclick="submitPurchase()">
+                    Confirm Purchase &amp; Update Stock
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const CURRENCY = {{ currency_symbol|tojson }};
+const PUR_IDEMPOTENCY_KEY = {{ idempotency_key|tojson }};
+let purItems = [];
+let searchTimer = null;
+
+function toPaise(v) {
+    const n = Number(v);
+    return Number.isNaN(n) ? 0 : Math.round(n * 100);
+}
+function fromPaise(p) {
+    return (p / 100).toFixed(2);
+}
+
+function showPurAlert(msg, type = "danger") {
+    document.getElementById("purchaseAlertBox").innerHTML = `
+        <div class="alert alert-${type} alert-dismissible fade show mb-3" role="alert">
+            ${msg}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+}
+
+const searchInput = document.getElementById("purSearchInput");
+const resultsBox = document.getElementById("purSearchResults");
+
+searchInput.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    const q = searchInput.value.trim();
+    if (!q) {
+        resultsBox.classList.add("d-none");
+        resultsBox.innerHTML = "";
+        return;
+    }
+    searchTimer = setTimeout(async () => {
+        const res = await fetch(`/billing/api/products?q=${encodeURIComponent(q)}`);
+        const items = await res.json();
+        if (!items.length) {
+            resultsBox.innerHTML = `<div class="small text-muted p-2 border rounded bg-light">No products found.</div>`;
+            resultsBox.classList.remove("d-none");
+            return;
+        }
+        resultsBox.innerHTML = `<div class="list-group shadow-sm">` + items.map(p => `
+            <button type="button" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+                    onclick='addPurchaseItem(${JSON.stringify(p)})'>
+                <div>
+                    <div class="fw-semibold">${p.name}</div>
+                    <div class="small text-muted">${p.sku}${p.barcode ? " · " + p.barcode : ""} · Current Stock: ${p.stock_qty} ${p.unit}</div>
+                </div>
+                <span class="badge text-bg-light border">GST ${p.tax_rate}%</span>
+            </button>
+        `).join("") + `</div>`;
+        resultsBox.classList.remove("d-none");
+    }, 180);
+});
+
+function addPurchaseItem(p) {
+    resultsBox.classList.add("d-none");
+    resultsBox.innerHTML = "";
+    searchInput.value = "";
+    const existing = purItems.find(i => i.product_id === p.id);
+    if (existing) {
+        existing.quantity += 1;
+    } else {
+        purItems.push({
+            product_id: p.id,
+            name: p.name,
+            unit: p.unit,
+            quantity: 1,
+            unit_cost: parseFloat(p.selling_price) > 0 ? p.selling_price : "0.00",
+            tax_rate: p.tax_rate || "0.00",
+            discount: "0.00",
+            update_cost_price: true,
+        });
+    }
+    renderPurchaseItems();
+}
+
+function updatePurField(idx, field, val) {
+    if (!purItems[idx]) return;
+    purItems[idx][field] = val;
+    recalcPurchase();
+}
+
+function removePurItem(idx) {
+    purItems.splice(idx, 1);
+    renderPurchaseItems();
+}
+
+function renderPurchaseItems() {
+    const tbody = document.getElementById("purItemsBody");
+    document.getElementById("purItemCount").textContent = purItems.length;
+    if (!purItems.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-5">Search and add products above to build this purchase.</td></tr>`;
+        recalcPurchase();
+        return;
+    }
+    tbody.innerHTML = purItems.map((item, idx) => `
+        <tr>
+            <td><div class="fw-semibold">${item.name}</div><div class="small text-muted">${item.unit}</div></td>
+            <td><input type="number" step="0.001" min="0.001" class="form-control form-control-sm" value="${item.quantity}" onchange="updatePurField(${idx}, 'quantity', this.value)"></td>
+            <td><input type="number" step="0.01" min="0" class="form-control form-control-sm text-end" value="${item.unit_cost}" oninput="updatePurField(${idx}, 'unit_cost', this.value)"></td>
+            <td><input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm text-end" value="${item.tax_rate}" oninput="updatePurField(${idx}, 'tax_rate', this.value)"></td>
+            <td><input type="number" step="0.01" min="0" class="form-control form-control-sm text-end" value="${item.discount}" oninput="updatePurField(${idx}, 'discount', this.value)"></td>
+            <td class="text-center"><input type="checkbox" class="form-check-input" ${item.update_cost_price ? "checked" : ""} onchange="updatePurField(${idx}, 'update_cost_price', this.checked)"></td>
+            <td class="text-end fw-semibold" id="purLine_${idx}">—</td>
+            <td class="text-end"><button type="button" class="btn btn-outline-danger btn-sm" onclick="removePurItem(${idx})">&times;</button></td>
+        </tr>
+    `).join("");
+    recalcPurchase();
+}
+
+function recalcPurchase() {
+    let subtotal = 0, itemDiscTotal = 0, taxTotal = 0, itemsGrand = 0;
+    purItems.forEach((item, idx) => {
+        const qty = parseFloat(item.quantity) || 0;
+        const costP = toPaise(item.unit_cost);
+        const gross = Math.round(costP * qty);
+        const disc = Math.min(gross, Math.max(0, toPaise(item.discount)));
+        const taxable = gross - disc;
+        const rate = parseFloat(item.tax_rate) || 0;
+        const tax = Math.round((taxable * rate) / 100);
+        const lineTotal = taxable + tax;
+        subtotal += gross;
+        itemDiscTotal += disc;
+        taxTotal += tax;
+        itemsGrand += lineTotal;
+        const cell = document.getElementById(`purLine_${idx}`);
+        if (cell) cell.textContent = CURRENCY + fromPaise(lineTotal);
+    });
+    const billDisc = Math.min(itemsGrand, Math.max(0, toPaise(document.getElementById("purBillDisc").value)));
+    const grand = itemsGrand - billDisc;
+    document.getElementById("purSubtotal").textContent = CURRENCY + fromPaise(subtotal);
+    document.getElementById("purItemDisc").textContent = "-" + CURRENCY + fromPaise(itemDiscTotal);
+    document.getElementById("purTax").textContent = CURRENCY + fromPaise(taxTotal);
+    document.getElementById("purGrandTotal").textContent = CURRENCY + fromPaise(grand);
+}
+
+async function submitPurchase() {
+    const supplierId = document.getElementById("purSupplierSelect").value;
+    if (!supplierId) { showPurAlert("Please select a supplier."); return; }
+    if (!purItems.length) { showPurAlert("Please add at least one product."); return; }
+
+    const btn = document.getElementById("savePurchaseBtn");
+    btn.disabled = true;
+    btn.textContent = "Saving...";
+    try {
+        const res = await fetch("/purchases/create", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                idempotency_key: PUR_IDEMPOTENCY_KEY,
+                supplier_id: supplierId,
+                supplier_invoice_number: document.getElementById("purSupplierInv").value,
+                discount_amount: document.getElementById("purBillDisc").value || "0",
+                paid_amount: document.getElementById("purPaidAmount").value || "0",
+                payment_method: document.getElementById("purPayMethod").value,
+                payment_reference: document.getElementById("purPayRef").value,
+                notes: document.getElementById("purNotes").value,
+                items: purItems,
+            }),
+        });
+        const data = await res.json();
+        if (!data.success) {
+            showPurAlert(data.error || "Failed to save purchase.");
+            return;
+        }
+        window.location.href = data.redirect_url;
+    } catch (e) {
+        showPurAlert("Network or server error.");
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "Confirm Purchase & Update Stock";
+    }
+}
+</script>
+{% endblock %}
+

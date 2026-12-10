@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+
+{% block title %}{{ customer.name }} — {{ store_name }}{% endblock %}
+{% block page_title %}Customer Profile #{{ customer.id }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <a href="{{ url_for('customers.index') }}" class="btn btn-outline-secondary btn-sm">Back to Customers</a>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('customers.edit_customer', customer_id=customer.id) }}" class="btn btn-outline-primary btn-sm">Edit Details</a>
+        {% if customer.current_balance > 0 %}
+        <a href="{{ url_for('customers.repayments', customer_id=customer.id) }}" class="btn btn-success btn-sm">Collect Credit Repayment</a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Profile Overview -->
+<div class="panel-card mb-4">
+    <div class="p-4">
+        <div class="row g-3 align-items-center">
+            <div class="col-12 col-md-7">
+                <h2 class="h4 fw-bold mb-1">{{ customer.name }}</h2>
+                <div class="small text-muted">
+                    Customer ID: <strong>#{{ customer.id }}</strong> · Registered: {{ customer.created_at.strftime('%Y-%m-%d') }}
+                </div>
+                <div class="small mt-2">
+                    <span class="me-3"><strong>Phone:</strong> {{ customer.phone or '—' }}</span>
+                    <span><strong>Email:</strong> {{ customer.email or '—' }}</span>
+                </div>
+                <div class="small mt-1"><strong>Address:</strong> {{ customer.address or '—' }}</div>
+            </div>
+            <div class="col-12 col-md-5 text-md-end">
+                <div class="small text-muted text-uppercase fw-semibold">Outstanding Balance</div>
+                <div class="fs-2 fw-bold {% if customer.current_balance > 0 %}text-danger{% else %}text-success{% endif %}">
+                    {{ currency_symbol }}{{ "%.2f"|format(customer.current_balance) }}
+                </div>
+                <div class="small text-muted">Credit Limit: {{ currency_symbol }}{{ "%.2f"|format(customer.credit_limit) }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Customer Ledger -->
+<div class="panel-card mb-4">
+    <div class="panel-header">
+        <h2 class="panel-title">Customer Ledger ({{ ledger_entries|length }})</h2>
+    </div>
+    {% if ledger_entries %}
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Txn ID</th>
+                    <th>Date &amp; Time</th>
+                    <th>Type</th>
+                    <th>Invoice / Receipt #</th>
+                    <th class="text-end">Debit (+)</th>
+                    <th class="text-end">Credit (-)</th>
+                    <th class="text-end">Running Balance</th>
+                    <th>Description</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for entry in ledger_entries %}
+                <tr>
+                    <td class="text-muted">#{{ entry.id }}</td>
+                    <td class="small text-muted text-nowrap">{{ entry.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td><span class="badge text-bg-light border">{{ entry.entry_type.replace('_', ' ') }}</span></td>
+                    <td class="fw-semibold">{{ entry.reference_number or '—' }}</td>
+                    <td class="text-end text-danger">{% if entry.debit > 0 %}{{ currency_symbol }}{{ "%.2f"|format(entry.debit) }}{% else %}—{% endif %}</td>
+                    <td class="text-end text-success">{% if entry.credit > 0 %}{{ currency_symbol }}{{ "%.2f"|format(entry.credit) }}{% else %}—{% endif %}</td>
+                    <td class="text-end fw-bold">{{ currency_symbol }}{{ "%.2f"|format(entry.balance_after) }}</td>
+                    <td class="small text-muted">{{ entry.notes or '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="small">No ledger transactions recorded for this customer yet.</div>
+    </div>
+    {% endif %}
+</div>
+
+<div class="row g-4">
+    <!-- Purchase History -->
+    <div class="col-12 col-lg-6">
+        <div class="panel-card h-100">
+            <div class="panel-header">
+                <h2 class="panel-title">Purchase History ({{ purchases|length }})</h2>
+            </div>
+            {% if purchases %}
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Invoice #</th>
+                            <th>Date</th>
+                            <th class="text-end">Total</th>
+                            <th class="text-end">Due</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in purchases %}
+                        <tr>
+                            <td>
+                                <a href="{{ url_for('billing.view_invoice', sale_id=s.id) }}" class="fw-semibold text-decoration-none">
+                                    {{ s.invoice_number }}
+                                </a>
+                            </td>
+                            <td class="small text-muted">{{ s.sale_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                            <td class="text-end">{{ currency_symbol }}{{ "%.2f"|format(s.total_amount) }}</td>
+                            <td class="text-end text-danger">{{ currency_symbol }}{{ "%.2f"|format(s.due_amount) }}</td>
+                            <td>
+                                {% if s.status == 'CANCELLED' %}
+                                <span class="badge text-bg-danger">Cancelled</span>
+                                {% else %}
+                                <span class="badge text-bg-light border">{{ s.payment_status }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <div class="small">No purchases recorded for this customer.</div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Payment History -->
+    <div class="col-12 col-lg-6">
+        <div class="panel-card h-100">
+            <div class="panel-header">
+                <h2 class="panel-title">Payment History ({{ payments|length }})</h2>
+            </div>
+            {% if payments %}
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Receipt #</th>
+                            <th>Date</th>
+                            <th>Method</th>
+                            <th class="text-end">Amount</th>
+                            <th class="text-end">Receipt</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in payments %}
+                        <tr>
+                            <td class="fw-semibold">{{ p.payment_number }}</td>
+                            <td class="small text-muted">{{ p.payment_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                            <td><span class="badge text-bg-light border">{{ p.payment_method.replace('_', ' ') }}</span></td>
+                            <td class="text-end fw-semibold">{{ currency_symbol }}{{ "%.2f"|format(p.amount) }}</td>
+                            <td class="text-end">
+                                {% if p.payment_type == 'CUSTOMER_CREDIT_PAYMENT' %}
+                                <a href="{{ url_for('customers.repayment_receipt', payment_id=p.id) }}" class="btn btn-outline-primary btn-sm">View</a>
+                                {% elif p.sale_id %}
+                                <a href="{{ url_for('billing.view_invoice', sale_id=p.sale_id) }}" class="btn btn-outline-secondary btn-sm">Invoice</a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <div class="small">No payments recorded for this customer.</div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+

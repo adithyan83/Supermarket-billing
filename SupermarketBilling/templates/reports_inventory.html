@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block title %}Inventory Reports — {{ store_name }}{% endblock %}
+{% block page_title %}Inventory Reports{% endblock %}
+
+{% block content %}
+{% include "_reports_nav.html" %}
+
+<div class="panel-card mb-4 no-print">
+    <div class="p-3">
+        <form method="GET" action="{{ url_for('reports.inventory') }}" class="row g-2 align-items-end">
+            <div class="col-6 col-md-3">
+                <label class="form-label small fw-semibold text-muted mb-1">Category</label>
+                <select name="category_id" class="form-select form-select-sm">
+                    <option value="">All Categories</option>
+                    {% for c in categories %}
+                    <option value="{{ c.id }}" {% if selected_category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small fw-semibold text-muted mb-1">Product</label>
+                <select name="product_id" class="form-select form-select-sm">
+                    <option value="">All Products</option>
+                    {% for p in all_products %}
+                    <option value="{{ p.id }}" {% if selected_product_id == p.id %}selected{% endif %}>{{ p.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold text-muted mb-1">Stock Status</label>
+                <select name="stock" class="form-select form-select-sm">
+                    <option value="all" {% if stock_filter == 'all' %}selected{% endif %}>All</option>
+                    <option value="low" {% if stock_filter == 'low' %}selected{% endif %}>Low Stock</option>
+                    <option value="out" {% if stock_filter == 'out' %}selected{% endif %}>Out of Stock</option>
+                    <option value="ok" {% if stock_filter == 'ok' %}selected{% endif %}>Healthy</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-2"><input type="date" name="date_from" value="{{ date_from }}" class="form-control form-control-sm"></div>
+            <div class="col-12 col-md-2 d-flex gap-1">
+                <button type="submit" name="preset" value="custom" class="btn btn-primary btn-sm flex-grow-1">Filter</button>
+                <a href="{{ url_for('reports.inventory') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md"><div class="stat-card"><div class="stat-label">Products</div><div class="stat-value">{{ summary.total_products }}</div></div></div>
+    <div class="col-6 col-md"><div class="stat-card"><div class="stat-label">Total Stock Units</div><div class="stat-value">{{ "%.2f"|format(summary.total_qty) }}</div></div></div>
+    <div class="col-6 col-md"><div class="stat-card"><div class="stat-label">Est. Stock Value</div><div class="stat-value text-primary">{{ currency_symbol }}{{ "%.2f"|format(summary.est_value) }}</div></div></div>
+    <div class="col-6 col-md"><div class="stat-card"><div class="stat-label">Low Stock</div><div class="stat-value text-warning">{{ summary.low_stock_count }}</div></div></div>
+    <div class="col-6 col-md"><div class="stat-card"><div class="stat-label">Out of Stock</div><div class="stat-value text-danger">{{ summary.out_of_stock_count }}</div></div></div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-12 col-lg-6">
+        <div class="panel-card h-100">
+            <div class="panel-header"><h2 class="panel-title">Fast-Moving Products</h2></div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>Product</th><th class="text-end">Sold Qty</th><th class="text-end">Available</th></tr></thead>
+                    <tbody>
+                        {% for r in fast_moving %}
+                        <tr><td>{{ r.product.name }}</td><td class="text-end fw-semibold">{{ "%.2f"|format(r.sold_qty) }}</td><td class="text-end">{{ "%.2f"|format(r.product.stock_qty) }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-6">
+        <div class="panel-card h-100">
+            <div class="panel-header"><h2 class="panel-title">Slow-Moving Products</h2></div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>Product</th><th class="text-end">Sold Qty</th><th class="text-end">Available</th></tr></thead>
+                    <tbody>
+                        {% for r in slow_moving %}
+                        <tr><td>{{ r.product.name }}</td><td class="text-end fw-semibold">{{ "%.2f"|format(r.sold_qty) }}</td><td class="text-end">{{ "%.2f"|format(r.product.stock_qty) }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="panel-card">
+    <div class="panel-header"><h2 class="panel-title">Inventory Valuation &amp; Stock List ({{ products|length }})</h2></div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead><tr><th>SKU</th><th>Product</th><th>Category</th><th class="text-end">Stock</th><th class="text-end">Min</th><th class="text-end">Cost</th><th class="text-end">Value</th></tr></thead>
+            <tbody>
+                {% for p in products %}
+                <tr>
+                    <td class="text-muted">{{ p.sku }}</td>
+                    <td class="fw-semibold">{{ p.name }}</td>
+                    <td>{{ p.category.name }}</td>
+                    <td class="text-end">{{ "%.2f"|format(p.stock_qty) }} {{ p.unit }}</td>
+                    <td class="text-end text-muted">{{ "%.2f"|format(p.reorder_level) }}</td>
+                    <td class="text-end">{{ currency_symbol }}{{ "%.2f"|format(p.cost_price) }}</td>
+                    <td class="text-end fw-semibold">{{ currency_symbol }}{{ "%.2f"|format(p.stock_qty * p.cost_price) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+

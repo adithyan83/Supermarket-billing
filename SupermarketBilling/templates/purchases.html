@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block title %}Purchases — {{ store_name }}{% endblock %}
+{% block page_title %}Purchase History{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <p class="text-muted small mb-0">Manage stock purchases, supplier invoices, and purchase reports.</p>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('purchases.suppliers') }}" class="btn btn-outline-secondary btn-sm">Suppliers</a>
+        <a href="{{ url_for('purchases.supplier_payments') }}" class="btn btn-outline-primary btn-sm">Supplier Payments</a>
+        <a href="{{ url_for('purchases.new_purchase') }}" class="btn btn-primary btn-sm">+ New Purchase</a>
+    </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="panel-card mb-4">
+    <div class="p-3">
+        <form method="GET" action="{{ url_for('purchases.index') }}" class="row g-2 align-items-end">
+            <div class="col-12 col-md-3">
+                <label class="form-label small fw-semibold text-muted mb-1">Search</label>
+                <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm"
+                       placeholder="Purchase #, Supplier Inv #, Supplier...">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold text-muted mb-1">From Date</label>
+                <input type="date" name="date_from" value="{{ date_from }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold text-muted mb-1">To Date</label>
+                <input type="date" name="date_to" value="{{ date_to }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold text-muted mb-1">Payment Status</label>
+                <select name="payment_status" class="form-select form-select-sm">
+                    <option value="all" {% if payment_status == 'ALL' %}selected{% endif %}>All</option>
+                    <option value="PAID" {% if payment_status == 'PAID' %}selected{% endif %}>Paid</option>
+                    <option value="PARTIAL" {% if payment_status == 'PARTIAL' %}selected{% endif %}>Partial</option>
+                    <option value="UNPAID" {% if payment_status == 'UNPAID' %}selected{% endif %}>Unpaid</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-1">
+                <label class="form-label small fw-semibold text-muted mb-1">Status</label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="all" {% if status_filter == 'ALL' %}selected{% endif %}>All</option>
+                    <option value="COMPLETED" {% if status_filter == 'COMPLETED' %}selected{% endif %}>Active</option>
+                    <option value="CANCELLED" {% if status_filter == 'CANCELLED' %}selected{% endif %}>Cancelled</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Filter</button>
+                <a href="{{ url_for('purchases.index') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Purchases Table -->
+<div class="panel-card">
+    <div class="panel-header">
+        <h2 class="panel-title">Purchases ({{ pagination.total }})</h2>
+        <span class="small text-muted">Page {{ pagination.page }} of {{ pagination.pages or 1 }}</span>
+    </div>
+    {% if purchases %}
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Purchase #</th>
+                    <th>Supplier</th>
+                    <th>Supplier Inv #</th>
+                    <th>Date</th>
+                    <th class="text-end">Total</th>
+                    <th class="text-end">Paid</th>
+                    <th class="text-end">Due</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in purchases %}
+                <tr>
+                    <td class="fw-semibold">
+                        <a href="{{ url_for('purchases.detail', purchase_id=p.id) }}" class="text-decoration-none">{{ p.purchase_number }}</a>
+                    </td>
+                    <td>
+                        <a href="{{ url_for('purchases.supplier_profile', supplier_id=p.supplier_id) }}" class="text-decoration-none">
+                            {{ p.supplier.name }}
+                        </a>
+                    </td>
+                    <td class="small text-muted">{{ p.supplier_invoice_number or '—' }}</td>
+                    <td class="small text-muted text-nowrap">{{ p.purchase_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td class="text-end fw-semibold">{{ currency_symbol }}{{ "%.2f"|format(p.total_amount) }}</td>
+                    <td class="text-end text-success">{{ currency_symbol }}{{ "%.2f"|format(p.paid_amount) }}</td>
+                    <td class="text-end text-danger">{{ currency_symbol }}{{ "%.2f"|format(p.due_amount) }}</td>
+                    <td>
+                        {% if p.status == 'CANCELLED' %}
+                        <span class="badge text-bg-danger">Cancelled</span>
+                        {% elif p.payment_status == 'PAID' %}
+                        <span class="badge text-bg-success">Paid</span>
+                        {% elif p.payment_status == 'PARTIAL' %}
+                        <span class="badge text-bg-warning">Partial</span>
+                        {% else %}
+                        <span class="badge text-bg-secondary">Unpaid</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a href="{{ url_for('purchases.detail', purchase_id=p.id) }}" class="btn btn-outline-primary btn-sm">View</a>
+                        <a href="{{ url_for('purchases.purchase_pdf', purchase_id=p.id) }}" class="btn btn-outline-secondary btn-sm">PDF</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if pagination.pages > 1 %}
+    <div class="p-3 border-top d-flex justify-content-end">
+        <nav>
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('purchases.index', page=pagination.prev_num, q=q, payment_status=payment_status, status=status_filter, date_from=date_from, date_to=date_to) }}">Previous</a>
+                </li>
+                {% for p_num in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+                    {% if p_num %}
+                    <li class="page-item {% if p_num == pagination.page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('purchases.index', page=p_num, q=q, payment_status=payment_status, status=status_filter, date_from=date_from, date_to=date_to) }}">{{ p_num }}</a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+                <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('purchases.index', page=pagination.next_num, q=q, payment_status=payment_status, status=status_filter, date_from=date_from, date_to=date_to) }}">Next</a>
+                </li>
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="empty-state">
+        <div class="fw-semibold text-dark mb-1">No purchases recorded yet</div>
+        <div class="small mb-3">Record a supplier purchase to automatically restock inventory.</div>
+        <a href="{{ url_for('purchases.new_purchase') }}" class="btn btn-primary btn-sm">+ New Purchase</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+

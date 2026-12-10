@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+
+{% block title %}Billing History — {{ store_name }}{% endblock %}
+{% block page_title %}Billing History{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <p class="text-muted small mb-0">Search invoices, download PDFs, print receipts, or cancel sales with stock restoration.</p>
+    <a href="{{ url_for('billing.index') }}" class="btn btn-primary btn-sm">+ New POS Bill</a>
+</div>
+
+<!-- Filter Bar -->
+<div class="panel-card mb-4">
+    <div class="p-3">
+        <form method="GET" action="{{ url_for('billing.history') }}" class="row g-2 align-items-end">
+            <div class="col-12 col-md-3">
+                <label class="form-label small fw-semibold text-muted mb-1">Invoice / Customer</label>
+                <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Invoice #, customer name or phone...">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold text-muted mb-1">From Date</label>
+                <input type="date" name="date_from" value="{{ date_from }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold text-muted mb-1">To Date</label>
+                <input type="date" name="date_to" value="{{ date_to }}" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold text-muted mb-1">Payment Method</label>
+                <select name="payment_method" class="form-select form-select-sm">
+                    <option value="">All Methods</option>
+                    <option value="CASH" {% if payment_method == 'CASH' %}selected{% endif %}>Cash</option>
+                    <option value="UPI" {% if payment_method == 'UPI' %}selected{% endif %}>UPI</option>
+                    <option value="DEBIT_CARD" {% if payment_method == 'DEBIT_CARD' %}selected{% endif %}>Debit Card</option>
+                    <option value="CREDIT_CARD" {% if payment_method == 'CREDIT_CARD' %}selected{% endif %}>Credit Card</option>
+                    <option value="CUSTOMER_CREDIT" {% if payment_method == 'CUSTOMER_CREDIT' %}selected{% endif %}>Customer Credit</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-1">
+                <label class="form-label small fw-semibold text-muted mb-1">Status</label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="all" {% if status_filter == 'ALL' %}selected{% endif %}>All</option>
+                    <option value="COMPLETED" {% if status_filter == 'COMPLETED' %}selected{% endif %}>Completed</option>
+                    <option value="CANCELLED" {% if status_filter == 'CANCELLED' %}selected{% endif %}>Cancelled</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Filter</button>
+                <a href="{{ url_for('billing.history') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Invoices Table -->
+<div class="panel-card">
+    <div class="panel-header">
+        <h2 class="panel-title">Invoices ({{ pagination.total }})</h2>
+        <span class="small text-muted">Page {{ pagination.page }} of {{ pagination.pages or 1 }}</span>
+    </div>
+    {% if sales %}
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Invoice #</th>
+                    <th>Date &amp; Time</th>
+                    <th>Customer</th>
+                    <th class="text-end">Total</th>
+                    <th class="text-end">Paid</th>
+                    <th class="text-end">Due</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in sales %}
+                <tr>
+                    <td class="fw-semibold">{{ s.invoice_number }}</td>
+                    <td class="text-muted small">{{ s.sale_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td>{{ s.customer.name if s.customer else 'Walk-in Customer' }}</td>
+                    <td class="text-end fw-semibold">{{ currency_symbol }}{{ "%.2f"|format(s.total_amount) }}</td>
+                    <td class="text-end">{{ currency_symbol }}{{ "%.2f"|format(s.paid_amount) }}</td>
+                    <td class="text-end">{{ currency_symbol }}{{ "%.2f"|format(s.due_amount) }}</td>
+                    <td>
+                        {% if s.status == 'CANCELLED' %}
+                        <span class="badge text-bg-danger">Cancelled</span>
+                        {% elif s.payment_status == 'PAID' %}
+                        <span class="badge text-bg-success">Paid</span>
+                        {% elif s.payment_status == 'PARTIAL' %}
+                        <span class="badge text-bg-warning">Partial</span>
+                        {% else %}
+                        <span class="badge text-bg-danger">Credit</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <a href="{{ url_for('billing.view_invoice', sale_id=s.id) }}" class="btn btn-outline-primary btn-sm">View / Print</a>
+                        <a href="{{ url_for('billing.download_invoice_pdf', sale_id=s.id, layout='a4') }}" class="btn btn-outline-secondary btn-sm">PDF</a>
+                        {% if s.status != 'CANCELLED' and (not current_user or current_user.role == 'ADMIN') %}
+                        <button type="button" class="btn btn-outline-danger btn-sm"
+                                data-bs-toggle="modal" data-bs-target="#cancelSaleModal{{ s.id }}">
+                            Cancel
+                        </button>
+                        {% endif %}
+                    </td>
+                </tr>
+
+                {% if s.status != 'CANCELLED' %}
+                <div class="modal fade" id="cancelSaleModal{{ s.id }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content">
+                            <form method="POST" action="{{ url_for('billing.cancel_sale', sale_id=s.id) }}">
+                                <div class="modal-header">
+                                    <h5 class="modal-title">Cancel Invoice {{ s.invoice_number }}</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <p class="small text-muted">
+                                        Cancelling this invoice will restore sold stock quantities, reverse recorded payments/credit, and keep the invoice for audit purposes.
+                                    </p>
+                                    <div class="mb-0">
+                                        <label class="form-label small fw-semibold">Cancellation Reason <span class="text-danger">*</span></label>
+                                        <input type="text" name="reason" class="form-control" required placeholder="e.g., Customer returned items / Wrong entry">
+                                    </div>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                                    <button type="submit" class="btn btn-danger btn-sm">Confirm Cancellation</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if pagination.pages > 1 %}
+    <div class="p-3 border-top d-flex justify-content-end">
+        <nav>
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('billing.history', page=pagination.prev_num, q=q, date_from=date_from, date_to=date_to, payment_method=payment_method, status=status_filter) }}">Previous</a>
+                </li>
+                {% for p_num in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+                    {% if p_num %}
+                    <li class="page-item {% if p_num == pagination.page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('billing.history', page=p_num, q=q, date_from=date_from, date_to=date_to, payment_method=payment_method, status=status_filter) }}">{{ p_num }}</a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+                <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('billing.history', page=pagination.next_num, q=q, date_from=date_from, date_to=date_to, payment_method=payment_method, status=status_filter) }}">Next</a>
+                </li>
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="empty-state">
+        <div class="fw-semibold text-dark mb-1">No invoices found</div>
+        <div class="small mb-3">Completed sales will appear here.</div>
+        <a href="{{ url_for('billing.index') }}" class="btn btn-primary btn-sm">Create First Bill</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+

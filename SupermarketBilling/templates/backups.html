@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}Database Backups — {{ store_name }}{% endblock %}
+{% block page_title %}Database Backup &amp; Recovery{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <p class="text-muted small mb-0">Automatic daily backups and manual backups are stored in <code>backups/</code>. Restoring automatically creates a pre-restore safety backup first.</p>
+    <form method="POST" action="{{ url_for('backups.create_backup') }}">
+        <button type="submit" class="btn btn-primary btn-sm">+ Create Manual Backup Now</button>
+    </form>
+</div>
+
+<div class="panel-card">
+    <div class="panel-header">
+        <h2 class="panel-title">Available Backups ({{ backups|length }})</h2>
+    </div>
+    {% if backups %}
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr><th>Backup File</th><th>Type</th><th class="text-end">Size</th><th>Created / Modified (UTC)</th><th class="text-end">Actions</th></tr>
+            </thead>
+            <tbody>
+                {% for b in backups %}
+                <tr>
+                    <td class="fw-semibold"><code>{{ b.filename }}</code></td>
+                    <td><span class="badge text-bg-light border">{{ b.kind }}</span></td>
+                    <td class="text-end">{{ b.size_kb }} KB</td>
+                    <td class="small text-muted">{{ b.modified.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                    <td class="text-end text-nowrap">
+                        <a href="{{ url_for('backups.download_backup', filename=b.filename) }}" class="btn btn-outline-primary btn-sm">Download</a>
+                        <form method="POST" action="{{ url_for('backups.restore_backup', filename=b.filename) }}" class="d-inline"
+                              onsubmit="return confirm('Restore database from {{ b.filename }}? A safety backup of the current database will be created first.');">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Restore</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="fw-semibold text-dark mb-1">No backups found yet</div>
+        <div class="small">Click "Create Manual Backup Now" to create your first backup.</div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+

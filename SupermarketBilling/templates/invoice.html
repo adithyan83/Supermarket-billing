@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+
+{% block title %}Invoice {{ sale.invoice_number }} — {{ store_name }}{% endblock %}
+{% block page_title %}Invoice {{ sale.invoice_number }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 no-print">
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('billing.index') }}" class="btn btn-primary btn-sm">+ New Bill</a>
+        <a href="{{ url_for('billing.history') }}" class="btn btn-outline-secondary btn-sm">Billing History</a>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline-dark btn-sm" onclick="window.print()">Print Invoice</button>
+        <a href="{{ url_for('billing.download_invoice_pdf', sale_id=sale.id, layout='a4') }}" class="btn btn-outline-primary btn-sm">
+            Download A4 PDF
+        </a>
+        <a href="{{ url_for('billing.download_invoice_pdf', sale_id=sale.id, layout='receipt') }}" class="btn btn-outline-primary btn-sm">
+            Download Receipt PDF
+        </a>
+    </div>
+</div>
+
+<div class="panel-card mx-auto" style="max-width: 860px;">
+    <div class="p-4 p-md-5">
+        {% if sale.status == 'CANCELLED' %}
+        <div class="alert alert-danger mb-4">
+            <strong>CANCELLED INVOICE</strong> — Cancelled on {{ sale.cancelled_at.strftime('%Y-%m-%d %H:%M') if sale.cancelled_at else '' }}.
+            Reason: {{ sale.cancellation_reason }}
+        </div>
+        {% endif %}
+
+        <!-- Store & Invoice Header -->
+        <div class="row border-bottom pb-3 mb-4">
+            <div class="col-12 col-sm-7">
+                <h2 class="h4 fw-bold mb-1">{{ store_name }}</h2>
+                {% if store_address %}<div class="small text-muted">{{ store_address }}</div>{% endif %}
+                <div class="small text-muted">
+                    {% if store_phone %}Phone: {{ store_phone }}{% endif %}
+                    {% if store_gstin %} · GSTIN: {{ store_gstin }}{% endif %}
+                </div>
+            </div>
+            <div class="col-12 col-sm-5 text-sm-end mt-3 mt-sm-0">
+                <div class="fw-bold text-primary fs-5">TAX INVOICE</div>
+                <div class="small"><strong>Invoice #:</strong> {{ sale.invoice_number }}</div>
+                <div class="small text-muted"><strong>Date:</strong> {{ sale.sale_date.strftime('%Y-%m-%d %H:%M') }}</div>
+                <div class="small text-muted"><strong>Tax Mode:</strong> {{ sale.tax_mode }}</div>
+            </div>
+        </div>
+
+        <!-- Customer Details -->
+        <div class="row mb-4">
+            <div class="col-12 col-sm-6">
+                <div class="small text-muted text-uppercase fw-semibold">Billed To</div>
+                <div class="fw-semibold">{{ sale.customer.name if sale.customer else 'Walk-in Customer' }}</div>
+                {% if sale.customer and sale.customer.phone %}
+                <div class="small text-muted">Phone: {{ sale.customer.phone }}</div>
+                {% endif %}
+            </div>
+            <div class="col-12 col-sm-6 text-sm-end mt-2 mt-sm-0">
+                <div class="small text-muted text-uppercase fw-semibold">Payment Status</div>
+                <div>
+                    {% if sale.status == 'CANCELLED' %}
+                    <span class="badge text-bg-danger">Cancelled</span>
+                    {% elif sale.payment_status == 'PAID' %}
+                    <span class="badge text-bg-success">Paid</span>
+                    {% elif sale.payment_status == 'PARTIAL' %}
+                    <span class="badge text-bg-warning">Partial</span>
+                    {% else %}
+                    <span class="badge text-bg-danger">Credit</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Items Table -->
+        <div class="table-responsive mb-4">
+            <table class="table table-bordered align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Product</th>
+                        <th class="text-end">Qty</th>
+                        <th class="text-end">Unit Price</th>
+                        <th class="text-end">Disc</th>
+                        <th class="text-end">GST %</th>
+                        <th class="text-end">GST Amt</th>
+                        <th class="text-end">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in sale.items %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td>
+                            <div class="fw-semibold">{{ item.product_name_snapshot }}</div>
+                            {% if item.barcode_snapshot %}
+                            <div class="small text-muted">{{ item.barcode_snapshot }}</div>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">{{ "%.2f"|format(item.quantity) }} {{ item.unit_snapshot }}</td>
+                        <td class="text-end">{{ currency_symbol }}{{ "%.2f"|format(item.unit_price) }}</td>
+                        <td class="text-end">{{ currency_symbol }}{{ "%.2f"|format(item.discount_amount) }}</td>
+                        <td class="text-end">{{ "%.1f"|format(item.tax_rate_snapshot) }}%</td>
+                        <td class="text-end">{{ currency_symbol }}{{ "%.2f"|format(item.tax_amount) }}</td>
+                        <td class="text-end fw-semibold">{{ currency_symbol }}{{ "%.2f"|format(item.line_total) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- GST Breakdown & Totals -->
+        <div class="row g-4">
+            <div class="col-12 col-md-6">
+                <h3 class="h6 fw-bold mb-2">GST Breakdown</h3>
+                <table class="table table-sm table-bordered mb-3">
+                    <thead>
+                        <tr>
+                            <th>GST Rate</th>
+                            <th class="text-end">Taxable Value</th>
+                            <th class="text-end">GST Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for rate, vals in gst_breakdown %}
+                        <tr>
+                            <td>{{ "%.1f"|format(rate) }}%</td>
+                            <td class="text-end">{{ currency_symbol }}{{ "%.2f"|format(vals.taxable) }}</td>
+                            <td class="text-end">{{ currency_symbol }}{{ "%.2f"|format(vals.tax) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                <h3 class="h6 fw-bold mb-2">Payment Details</h3>
+                <ul class="list-unstyled small mb-0">
+                    {% for p in payments %}
+                    <li class="mb-1">
+                        <strong>{{ p.payment_method.replace('_', ' ') }}:</strong> {{ currency_symbol }}{{ "%.2f"|format(p.amount) }}
+                        {% if p.reference_number %}<span class="text-muted">(Ref: {{ p.reference_number }})</span>{% endif %}
+                        {% if p.verified_manually %}<span class="badge text-bg-light border">Verified</span>{% endif %}
+                        {% if p.status == 'REVERSED' %}<span class="badge text-bg-danger">Reversed</span>{% endif %}
+                    </li>
+                    {% endfor %}
+                    {% if sale.due_amount > 0 %}
+                    <li class="mb-1"><strong>Customer Credit:</strong> {{ currency_symbol }}{{ "%.2f"|format(sale.due_amount) }}</li>
+                    {% endif %}
+                </ul>
+            </div>
+
+            <div class="col-12 col-md-6">
+                <div class="border rounded p-3 bg-light">
+                    <div class="d-flex justify-content-between small mb-2">
+                        <span>Items Subtotal</span>
+                        <span>{{ currency_symbol }}{{ "%.2f"|format(sale.subtotal) }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between small mb-2">
+                        <span>Item Discounts</span>
+                        <span class="text-danger">-{{ currency_symbol }}{{ "%.2f"|format(sale.item_discount_total) }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between small mb-2">
+                        <span>Bill Discount</span>
+                        <span class="text-danger">-{{ currency_symbol }}{{ "%.2f"|format(sale.bill_discount_amount) }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between small mb-2">
+                        <span>Total GST</span>
+                        <span>{{ currency_symbol }}{{ "%.2f"|format(sale.tax_amount) }}</span>
+                    </div>
+                    <hr class="my-2">
+                    <div class="d-flex justify-content-between fw-bold fs-5 mb-2">
+                        <span>Grand Total</span>
+                        <span class="text-primary">{{ currency_symbol }}{{ "%.2f"|format(sale.total_amount) }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between small">
+                        <span>Amount Received</span>
+                        <span class="fw-semibold">{{ currency_symbol }}{{ "%.2f"|format(sale.paid_amount) }}</span>
+                    </div>
+                    {% if sale.due_amount > 0 %}
+                    <div class="d-flex justify-content-between small text-danger fw-semibold mt-1">
+                        <span>Balance Due (Credit)</span>
+                        <span>{{ currency_symbol }}{{ "%.2f"|format(sale.due_amount) }}</span>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

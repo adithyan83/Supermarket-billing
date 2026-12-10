@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}Credit Repayments — {{ store_name }}{% endblock %}
+{% block page_title %}Customer Credit Repayments{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <p class="text-muted small mb-0">Collect full or partial credit repayments and generate official payment receipts.</p>
+    <a href="{{ url_for('customers.index') }}" class="btn btn-outline-secondary btn-sm">Back to Customers</a>
+</div>
+
+<div class="row g-4">
+    <!-- Collect Repayment Form -->
+    <div class="col-12 col-lg-5">
+        <div class="panel-card">
+            <div class="panel-header">
+                <h2 class="panel-title">Record Credit Repayment</h2>
+            </div>
+            <div class="p-3">
+                <form method="GET" action="{{ url_for('customers.repayments') }}" class="mb-3">
+                    <div class="input-group input-group-sm">
+                        <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Search customer with balance...">
+                        <button type="submit" class="btn btn-outline-secondary">Search</button>
+                    </div>
+                </form>
+
+                <form method="POST" action="{{ url_for('customers.repayments') }}"
+                      onsubmit="return confirm('Confirm recording this credit repayment?');">
+                    <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Customer <span class="text-danger">*</span></label>
+                        <select name="customer_id" id="repayCustomerSelect" class="form-select form-select-sm" required onchange="onRepayCustomerChange()">
+                            <option value="" data-balance="0.00">Select customer with outstanding balance...</option>
+                            {% for c in credit_customers %}
+                            <option value="{{ c.id }}" data-balance="{{ "%.2f"|format(c.current_balance) }}"
+                                    {% if selected_customer_id == c.id %}selected{% endif %}>
+                                {{ c.name }}{% if c.phone %} ({{ c.phone }}){% endif %} — Due: {{ currency_symbol }}{{ "%.2f"|format(c.current_balance) }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="alert alert-light border py-2 px-3 small mb-3">
+                        Outstanding Balance: <strong id="repayBalanceDisplay" class="text-danger">{{ currency_symbol }}0.00</strong>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Repayment Amount ({{ currency_symbol }}) <span class="text-danger">*</span></label>
+                        <input type="number" step="0.01" min="0.01" name="amount" id="repayAmountInput" class="form-control form-control-sm" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Payment Method <span class="text-danger">*</span></label>
+                        <select name="payment_method" id="repayMethodSelect" class="form-select form-select-sm" required onchange="onRepayMethodChange()">
+                            <option value="CASH">Cash</option>
+                            <option value="UPI">UPI</option>
+                            <option value="DEBIT_CARD">Debit Card</option>
+                            <option value="CREDIT_CARD">Credit Card</option>
+                        </select>
+                    </div>
+
+                    <div id="repayUpiVerifyBox" class="mb-3 d-none">
+                        <div class="form-check small">
+                            <input class="form-check-input" type="checkbox" name="verified_manually" id="repayUpiCheck">
+                            <label class="form-check-label fw-semibold text-primary" for="repayUpiCheck">
+                                Verified manually in shop UPI app
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Reference Number (Optional)</label>
+                        <input type="text" name="reference_number" class="form-control form-control-sm" placeholder="UTR / Card Auth Code">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Notes (Optional)</label>
+                        <input type="text" name="notes" class="form-control form-control-sm" placeholder="Repayment remark">
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-sm w-100" {% if not credit_customers %}disabled{% endif %}>
+                        Confirm Repayment &amp; Generate Receipt
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Previous Repayments -->
+    <div class="col-12 col-lg-7">
+        <div class="panel-card">
+            <div class="panel-header">
+                <h2 class="panel-title">Previous Repayments ({{ recent_repayments|length }})</h2>
+            </div>
+            {% if recent_repayments %}
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Receipt #</th>
+                            <th>Date</th>
+                            <th>Customer</th>
+                            <th>Method</th>
+                            <th class="text-end">Amount</th>
+                            <th class="text-end">Receipt</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in recent_repayments %}
+                        <tr>
+                            <td class="fw-semibold">{{ p.payment_number }}</td>
+                            <td class="small text-muted">{{ p.payment_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                            <td>
+                                <a href="{{ url_for('customers.profile', customer_id=p.customer_id) }}" class="text-decoration-none fw-semibold">
+                                    {{ p.customer.name }}
+                                </a>
+                            </td>
+                            <td><span class="badge text-bg-light border">{{ p.payment_method.replace('_', ' ') }}</span></td>
+                            <td class="text-end fw-semibold text-success">{{ currency_symbol }}{{ "%.2f"|format(p.amount) }}</td>
+                            <td class="text-end text-nowrap">
+                                <a href="{{ url_for('customers.repayment_receipt', payment_id=p.id) }}" class="btn btn-outline-primary btn-sm">View / Print</a>
+                                <a href="{{ url_for('customers.repayment_receipt_pdf', payment_id=p.id) }}" class="btn btn-outline-secondary btn-sm">PDF</a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <div class="fw-semibold text-dark mb-1">No repayments recorded yet</div>
+                <div class="small">Customer credit repayments will appear here.</div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const CURRENCY = {{ currency_symbol|tojson }};
+
+function onRepayCustomerChange() {
+    const sel = document.getElementById("repayCustomerSelect");
+    const opt = sel.options[sel.selectedIndex];
+    const bal = opt ? (opt.dataset.balance || "0.00") : "0.00";
+    document.getElementById("repayBalanceDisplay").textContent = CURRENCY + bal;
+    const amtInput = document.getElementById("repayAmountInput");
+    if (parseFloat(bal) > 0) {
+        amtInput.max = bal;
+        if (!amtInput.value) amtInput.value = bal;
+    } else {
+        amtInput.removeAttribute("max");
+    }
+}
+
+function onRepayMethodChange() {
+    const method = document.getElementById("repayMethodSelect").value;
+    document.getElementById("repayUpiVerifyBox").classList.toggle("d-none", method !== "UPI");
+}
+
+onRepayCustomerChange();
+onRepayMethodChange();
+</script>
+{% endblock %}
+

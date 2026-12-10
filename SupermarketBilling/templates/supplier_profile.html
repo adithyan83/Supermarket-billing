@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+
+{% block title %}{{ supplier.name }} — {{ store_name }}{% endblock %}
+{% block page_title %}Supplier Profile #{{ supplier.id }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <a href="{{ url_for('purchases.suppliers') }}" class="btn btn-outline-secondary btn-sm">Back to Suppliers</a>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('purchases.edit_supplier', supplier_id=supplier.id) }}" class="btn btn-outline-primary btn-sm">Edit Details</a>
+        {% if supplier.current_balance > 0 %}
+        <a href="{{ url_for('purchases.supplier_payments', supplier_id=supplier.id) }}" class="btn btn-success btn-sm">Record Payment</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="panel-card mb-4">
+    <div class="p-4">
+        <div class="row g-3 align-items-center">
+            <div class="col-12 col-md-7">
+                <h2 class="h4 fw-bold mb-1">{{ supplier.name }}</h2>
+                <div class="small text-muted">
+                    Supplier ID: <strong>#{{ supplier.id }}</strong> · Registered: {{ supplier.created_at.strftime('%Y-%m-%d') }}
+                    {% if supplier.gst_number %} · GSTIN: {{ supplier.gst_number }}{% endif %}
+                </div>
+                <div class="small mt-2">
+                    <span class="me-3"><strong>Contact:</strong> {{ supplier.contact_person or '—' }}</span>
+                    <span class="me-3"><strong>Phone:</strong> {{ supplier.phone or '—' }}</span>
+                    <span><strong>Email:</strong> {{ supplier.email or '—' }}</span>
+                </div>
+                <div class="small mt-1"><strong>Address:</strong> {{ supplier.address or '—' }}</div>
+            </div>
+            <div class="col-12 col-md-5 text-md-end">
+                <div class="small text-muted text-uppercase fw-semibold">Outstanding Payable</div>
+                <div class="fs-2 fw-bold {% if supplier.current_balance > 0 %}text-danger{% else %}text-success{% endif %}">
+                    {{ currency_symbol }}{{ "%.2f"|format(supplier.current_balance) }}
+                </div>
+                <div class="small text-muted">Total Purchased: {{ currency_symbol }}{{ "%.2f"|format(total_purchased) }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Supplier Ledger -->
+<div class="panel-card mb-4">
+    <div class="panel-header"><h2 class="panel-title">Supplier Ledger ({{ ledger_entries|length }})</h2></div>
+    {% if ledger_entries %}
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Date &amp; Time</th>
+                    <th>Type</th>
+                    <th>Ref #</th>
+                    <th class="text-end">Purchase / Credit (+)</th>
+                    <th class="text-end">Payment / Debit (-)</th>
+                    <th class="text-end">Running Balance</th>
+                    <th>Description</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for entry in ledger_entries %}
+                <tr>
+                    <td class="small text-muted text-nowrap">{{ entry.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                    <td><span class="badge text-bg-light border">{{ entry.entry_type }}</span></td>
+                    <td class="fw-semibold">{{ entry.reference_number or '—' }}</td>
+                    <td class="text-end text-danger">{% if entry.credit > 0 %}{{ currency_symbol }}{{ "%.2f"|format(entry.credit) }}{% else %}—{% endif %}</td>
+                    <td class="text-end text-success">{% if entry.debit > 0 %}{{ currency_symbol }}{{ "%.2f"|format(entry.debit) }}{% else %}—{% endif %}</td>
+                    <td class="text-end fw-bold">{{ currency_symbol }}{{ "%.2f"|format(entry.balance_after) }}</td>
+                    <td class="small text-muted">{{ entry.notes or '—' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state"><div class="small">No ledger entries recorded for this supplier yet.</div></div>
+    {% endif %}
+</div>
+
+<div class="row g-4">
+    <div class="col-12 col-lg-6">
+        <div class="panel-card h-100">
+            <div class="panel-header"><h2 class="panel-title">Purchase History ({{ purchases|length }})</h2></div>
+            {% if purchases %}
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>Purchase #</th><th>Date</th><th class="text-end">Total</th><th class="text-end">Due</th><th>Status</th></tr></thead>
+                    <tbody>
+                        {% for p in purchases %}
+                        <tr>
+                            <td><a href="{{ url_for('purchases.detail', purchase_id=p.id) }}" class="fw-semibold text-decoration-none">{{ p.purchase_number }}</a></td>
+                            <td class="small text-muted">{{ p.purchase_date.strftime('%Y-%m-%d') }}</td>
+                            <td class="text-end">{{ currency_symbol }}{{ "%.2f"|format(p.total_amount) }}</td>
+                            <td class="text-end text-danger">{{ currency_symbol }}{{ "%.2f"|format(p.due_amount) }}</td>
+                            <td><span class="badge text-bg-light border">{{ p.status if p.status == 'CANCELLED' else p.payment_status }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state"><div class="small">No purchases yet.</div></div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+        <div class="panel-card h-100">
+            <div class="panel-header"><h2 class="panel-title">Payment History ({{ payments|length }})</h2></div>
+            {% if payments %}
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>Payment #</th><th>Date</th><th>Method</th><th class="text-end">Amount</th><th>Status</th></tr></thead>
+                    <tbody>
+                        {% for sp in payments %}
+                        <tr>
+                            <td class="fw-semibold">{{ sp.payment_number }}</td>
+                            <td class="small text-muted">{{ sp.payment_date.strftime('%Y-%m-%d') }}</td>
+                            <td><span class="badge text-bg-light border">{{ sp.payment_method.replace('_', ' ') }}</span></td>
+                            <td class="text-end text-success fw-semibold">{{ currency_symbol }}{{ "%.2f"|format(sp.amount) }}</td>
+                            <td><span class="badge text-bg-light border">{{ sp.status }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state"><div class="small">No payments recorded yet.</div></div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+

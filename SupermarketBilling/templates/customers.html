@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+
+{% block title %}Customers — {{ store_name }}{% endblock %}
+{% block page_title %}Customers &amp; Credit Management{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <p class="text-muted small mb-0">Manage registered customers, credit balances, purchase history, and repayments.</p>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('customers.repayments') }}" class="btn btn-outline-primary btn-sm">
+            Credit Repayments
+        </a>
+        <a href="{{ url_for('customers.add_customer') }}" class="btn btn-primary btn-sm">
+            + Add Customer
+        </a>
+    </div>
+</div>
+
+<!-- Credit Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-12 col-md-4">
+        <div class="stat-card">
+            <div class="stat-card-header">
+                <span class="stat-label">Registered Customers</span>
+            </div>
+            <div class="stat-value">{{ summary.total_customers }}</div>
+            <div class="stat-subtext">Active customer accounts</div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="stat-card">
+            <div class="stat-card-header">
+                <span class="stat-label">Total Outstanding Credit</span>
+            </div>
+            <div class="stat-value text-danger">{{ currency_symbol }}{{ "%.2f"|format(summary.total_outstanding) }}</div>
+            <div class="stat-subtext">Receivable from customers</div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="stat-card">
+            <div class="stat-card-header">
+                <span class="stat-label">Customers with Balance</span>
+            </div>
+            <div class="stat-value text-warning">{{ summary.customers_with_balance }}</div>
+            <div class="stat-subtext">Accounts with pending dues</div>
+        </div>
+    </div>
+</div>
+
+<!-- Search & Filter -->
+<div class="panel-card mb-4">
+    <div class="p-3">
+        <form method="GET" action="{{ url_for('customers.index') }}" class="row g-2 align-items-end">
+            <div class="col-12 col-md-6">
+                <label class="form-label small fw-semibold text-muted mb-1">Search Customer</label>
+                <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm"
+                       placeholder="Search by customer name, phone number, or ID...">
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small fw-semibold text-muted mb-1">Credit Status</label>
+                <select name="credit" class="form-select form-select-sm">
+                    <option value="all" {% if credit_filter == 'all' %}selected{% endif %}>All Customers</option>
+                    <option value="with_balance" {% if credit_filter == 'with_balance' %}selected{% endif %}>With Outstanding Balance</option>
+                    <option value="clear" {% if credit_filter == 'clear' %}selected{% endif %}>Clear Balance (0.00)</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Search</button>
+                <a href="{{ url_for('customers.index') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Customers Table -->
+<div class="panel-card">
+    <div class="panel-header">
+        <h2 class="panel-title">Customers ({{ pagination.total }})</h2>
+        <span class="small text-muted">Page {{ pagination.page }} of {{ pagination.pages or 1 }}</span>
+    </div>
+    {% if customers %}
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Customer</th>
+                    <th>Phone</th>
+                    <th>Address</th>
+                    <th class="text-end">Credit Limit</th>
+                    <th class="text-end">Outstanding Balance</th>
+                    <th>Registered</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in customers %}
+                <tr class="{% if c.current_balance > 0 %}table-warning{% endif %}">
+                    <td class="text-muted fw-semibold">#{{ c.id }}</td>
+                    <td>
+                        <a href="{{ url_for('customers.profile', customer_id=c.id) }}" class="fw-semibold text-decoration-none">
+                            {{ c.name }}
+                        </a>
+                        {% if c.email %}<div class="small text-muted">{{ c.email }}</div>{% endif %}
+                    </td>
+                    <td>{{ c.phone or '—' }}</td>
+                    <td class="small text-muted">{{ c.address or '—' }}</td>
+                    <td class="text-end">{{ currency_symbol }}{{ "%.2f"|format(c.credit_limit) }}</td>
+                    <td class="text-end fw-bold {% if c.current_balance > 0 %}text-danger{% else %}text-success{% endif %}">
+                        {{ currency_symbol }}{{ "%.2f"|format(c.current_balance) }}
+                    </td>
+                    <td class="small text-muted">{{ c.created_at.strftime('%Y-%m-%d') }}</td>
+                    <td class="text-end text-nowrap">
+                        <a href="{{ url_for('customers.profile', customer_id=c.id) }}" class="btn btn-outline-primary btn-sm">Profile / Ledger</a>
+                        <a href="{{ url_for('customers.edit_customer', customer_id=c.id) }}" class="btn btn-outline-secondary btn-sm">Edit</a>
+                        {% if c.current_balance > 0 %}
+                        <a href="{{ url_for('customers.repayments', customer_id=c.id) }}" class="btn btn-success btn-sm">Collect</a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if pagination.pages > 1 %}
+    <div class="p-3 border-top d-flex justify-content-end">
+        <nav>
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('customers.index', page=pagination.prev_num, q=q, credit=credit_filter) }}">Previous</a>
+                </li>
+                {% for p_num in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+                    {% if p_num %}
+                    <li class="page-item {% if p_num == pagination.page %}active{% endif %}">
+                        <a class="page-link" href="{{ url_for('customers.index', page=p_num, q=q, credit=credit_filter) }}">{{ p_num }}</a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+                <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('customers.index', page=pagination.next_num, q=q, credit=credit_filter) }}">Next</a>
+                </li>
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="empty-state">
+        <div class="fw-semibold text-dark mb-1">No customers found</div>
+        <div class="small mb-3">Register a customer to track purchases, credit balances, and ledger entries.</div>
+        <a href="{{ url_for('customers.add_customer') }}" class="btn btn-primary btn-sm">+ Add Customer</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
