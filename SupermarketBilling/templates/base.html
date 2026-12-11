@@ -153,7 +153,7 @@
                 <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button" id="sidebarToggle" aria-label="Toggle navigation">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
                 </button>
-                <div class="min-width-0" style="min-width: 0;">
+                <div class="min-w-0">
                     <h1 class="topbar-title text-truncate">{% block page_title %}Dashboard{% endblock %}</h1>
                     <div class="topbar-breadcrumb text-truncate">{% block breadcrumb %}{{ store_name }} / Workspace{% endblock %}</div>
                 </div>
@@ -161,7 +161,7 @@
 
             <div class="topbar-right">
                 {% if not current_user or current_user.role in ('ADMIN', 'INVENTORY_MANAGER') %}
-                <form method="GET" action="{{ url_for('products.index') }}" class="global-search-form d-none d-md-block">
+                <form method="GET" action="{{ url_for('products.index') }}" class="global-search-form d-none d-lg-block">
                     <div class="input-group input-group-sm">
                         <input type="text" name="q" class="form-control" placeholder="Quick find product...">
                         <button class="btn btn-outline-secondary" type="submit">

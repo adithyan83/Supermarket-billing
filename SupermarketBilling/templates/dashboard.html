@@ -126,7 +126,7 @@
                 <a href="{{ url_for('reports.sales') }}" class="small text-decoration-none">Full Sales Report &rarr;</a>
                 {% endif %}
             </div>
-            <div class="p-3"><canvas id="dashSalesTrendChart" height="105"></canvas></div>
+            <div class="p-3"><div style="position: relative; height: 220px;"><canvas id="dashSalesTrendChart"></canvas></div></div>
         </div>
     </div>
     <div class="col-12 col-lg-4">
@@ -135,17 +135,17 @@
                 <h2 class="panel-title">Today's Payment Breakdown</h2>
                 <span class="small text-muted">Refunds: {{ currency_symbol }}{{ "%.2f"|format(stats.todays_refunds) }}</span>
             </div>
-            <div class="p-3"><canvas id="dashPaymentChart" height="210"></canvas></div>
+            <div class="p-3"><div style="position: relative; height: 220px;"><canvas id="dashPaymentChart"></canvas></div></div>
         </div>
     </div>
 </div>
 {% endif %}
 
 <!-- Operational Tables -->
-<div class="row g-3 mb-3">
+<div class="row g-3 mb-3 align-items-start">
     {% if user_role in ('ADMIN', 'CASHIER') %}
     <div class="col-12 {% if user_role == 'ADMIN' %}col-lg-7{% endif %}">
-        <div class="panel-card h-100">
+        <div class="panel-card">
             <div class="panel-header">
                 <h2 class="panel-title">Recent Transactions</h2>
                 <a href="{{ url_for('billing.history') }}" class="small text-decoration-none">Billing History &rarr;</a>
@@ -186,7 +186,7 @@
 
     {% if user_role in ('ADMIN', 'INVENTORY_MANAGER') %}
     <div class="col-12 {% if user_role == 'ADMIN' %}col-lg-5{% endif %}">
-        <div class="panel-card h-100">
+        <div class="panel-card">
             <div class="panel-header">
                 <h2 class="panel-title">Low-Stock Products</h2>
                 <a href="{{ url_for('products.inventory', stock='low') }}" class="small text-decoration-none">Manage Inventory &rarr;</a>
@@ -271,7 +271,7 @@ new Chart(document.getElementById("dashSalesTrendChart"), {
             tension: 0.25
         }]
     },
-    options: { responsive: true, plugins: { legend: { display: false } } }
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
 });
 
 new Chart(document.getElementById("dashPaymentChart"), {
@@ -282,7 +282,8 @@ new Chart(document.getElementById("dashPaymentChart"), {
             data: DASH_CD.payment_values,
             backgroundColor: ["#14532d", "#84cc16", "#57534e", "#d97706"]
         }]
-    }
+    },
+    options: { responsive: true, maintainAspectRatio: false }
 });
 </script>
 {% endif %}

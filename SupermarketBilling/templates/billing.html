@@ -60,7 +60,7 @@
             <div class="panel-header pos-cart-header">
                 <h2 class="panel-title">Shopping Cart (<span id="cartItemCount">0</span> items)</h2>
                 <div class="d-flex align-items-center gap-2 pos-cart-customer-group">
-                    <select id="customerSelect" class="form-select form-select-sm" style="width: 230px;" onchange="onCustomerChange()">
+                    <select id="customerSelect" class="form-select form-select-sm" style="max-width: 230px; width: 100%;" onchange="onCustomerChange()">
                         <option value="" data-balance="0.00">Walk-in Customer</option>
                         {% for c in customers %}
                         <option value="{{ c.id }}" data-balance="{{ "%.2f"|format(c.current_balance) }}">

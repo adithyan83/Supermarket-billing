@@ -54,36 +54,36 @@
     <div class="col-12 col-lg-8">
         <div class="panel-card h-100">
             <div class="panel-header"><h2 class="panel-title">Daily Sales Trend</h2></div>
-            <div class="p-3"><canvas id="dailySalesChart" height="110"></canvas></div>
+            <div class="p-3"><div style="position: relative; height: 220px;"><canvas id="dailySalesChart"></canvas></div></div>
         </div>
     </div>
     <div class="col-12 col-lg-4">
         <div class="panel-card h-100">
             <div class="panel-header"><h2 class="panel-title">Payment Distribution</h2></div>
-            <div class="p-3"><canvas id="paymentDistChart" height="220"></canvas></div>
+            <div class="p-3"><div style="position: relative; height: 220px;"><canvas id="paymentDistChart"></canvas></div></div>
         </div>
     </div>
 </div>
 
 <div class="row g-4 mb-4">
     <div class="col-12 col-lg-6">
-        <div class="panel-card h-100">
+        <div class="panel-card">
             <div class="panel-header"><h2 class="panel-title">Top-Selling Products (Revenue)</h2></div>
-            <div class="p-3"><canvas id="topProductsChart" height="160"></canvas></div>
+            <div class="p-3"><div style="position: relative; height: 220px;"><canvas id="topProductsChart"></canvas></div></div>
         </div>
     </div>
     <div class="col-12 col-lg-6">
-        <div class="panel-card h-100">
+        <div class="panel-card">
             <div class="panel-header"><h2 class="panel-title">Category-wise Sales</h2></div>
-            <div class="p-3"><canvas id="categorySalesChart" height="160"></canvas></div>
+            <div class="p-3"><div style="position: relative; height: 220px;"><canvas id="categorySalesChart"></canvas></div></div>
         </div>
     </div>
 </div>
 
 <!-- Best & Least Selling Tables -->
-<div class="row g-4">
+<div class="row g-4 align-items-start">
     <div class="col-12 col-lg-6">
-        <div class="panel-card h-100">
+        <div class="panel-card">
             <div class="panel-header"><h2 class="panel-title">Best-Selling Products</h2></div>
             <div class="table-responsive">
                 <table class="table table-hover mb-0">
@@ -100,7 +100,7 @@
         </div>
     </div>
     <div class="col-12 col-lg-6">
-        <div class="panel-card h-100">
+        <div class="panel-card">
             <div class="panel-header"><h2 class="panel-title">Daily / Weekly / Monthly Summary</h2></div>
             <div class="table-responsive">
                 <table class="table table-hover mb-0">
@@ -126,21 +126,22 @@ const CD = {{ chart_data|tojson }};
 new Chart(document.getElementById("dailySalesChart"), {
     type: "line",
     data: { labels: CD.daily_labels, datasets: [{ label: "Sales", data: CD.daily_values, borderColor: "#14532d", backgroundColor: "rgba(20,83,45,0.12)", fill: true, tension: 0.25 }] },
-    options: { responsive: true, plugins: { legend: { display: false } } }
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
 });
 new Chart(document.getElementById("paymentDistChart"), {
     type: "doughnut",
-    data: { labels: CD.payment_labels, datasets: [{ data: CD.payment_values, backgroundColor: ["#14532d", "#84cc16", "#57534e", "#d97706"] }] }
+    data: { labels: CD.payment_labels, datasets: [{ data: CD.payment_values, backgroundColor: ["#14532d", "#84cc16", "#57534e", "#d97706"] }] },
+    options: { responsive: true, maintainAspectRatio: false }
 });
 new Chart(document.getElementById("topProductsChart"), {
     type: "bar",
     data: { labels: CD.top_product_labels, datasets: [{ label: "Revenue", data: CD.top_product_values, backgroundColor: "#14532d" }] },
-    options: { responsive: true, plugins: { legend: { display: false } } }
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
 });
 new Chart(document.getElementById("categorySalesChart"), {
     type: "bar",
     data: { labels: CD.category_labels, datasets: [{ label: "Sales", data: CD.category_values, backgroundColor: "#84cc16" }] },
-    options: { responsive: true, plugins: { legend: { display: false } } }
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
 });
 </script>
 {% endblock %}

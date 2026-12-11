@@ -78,13 +78,13 @@
     <div class="col-12 col-lg-8">
         <div class="panel-card h-100">
             <div class="panel-header"><h2 class="panel-title">Purchases vs Sales Comparison</h2></div>
-            <div class="p-3"><canvas id="purVsSalesChart" height="120"></canvas></div>
+            <div class="p-3"><div style="position: relative; height: 220px;"><canvas id="purVsSalesChart"></canvas></div></div>
         </div>
     </div>
     <div class="col-12 col-lg-4">
         <div class="panel-card h-100">
             <div class="panel-header"><h2 class="panel-title">Collections vs Customer Credit</h2></div>
-            <div class="p-3"><canvas id="creditVsCollChart" height="220"></canvas></div>
+            <div class="p-3"><div style="position: relative; height: 220px;"><canvas id="creditVsCollChart"></canvas></div></div>
         </div>
     </div>
 </div>
@@ -125,14 +125,16 @@ new Chart(document.getElementById("purVsSalesChart"), {
             { label: "Sales", data: CD.monthly_sales, backgroundColor: "#14532d" },
             { label: "Purchases", data: CD.monthly_purchases, backgroundColor: "#57534e" }
         ]
-    }
+    },
+    options: { responsive: true, maintainAspectRatio: false }
 });
 new Chart(document.getElementById("creditVsCollChart"), {
     type: "doughnut",
     data: {
         labels: ["Actual Collections", "Outstanding Customer Credit"],
         datasets: [{ data: CD.credit_vs_collections, backgroundColor: ["#14532d", "#d97706"] }]
-    }
+    },
+    options: { responsive: true, maintainAspectRatio: false }
 });
 </script>
 {% endblock %}

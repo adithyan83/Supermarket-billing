@@ -23,7 +23,7 @@
 html,
 body {
     max-width: 100%;
-    overflow-x: hidden;
+    overflow-x: clip;
 }
 
 body {
@@ -159,6 +159,7 @@ body.drawer-open {
 .sidebar-nav {
     padding: 0.75rem 0.6rem;
     flex: 1;
+    min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
 }
@@ -263,7 +264,7 @@ body.drawer-open {
     min-height: 58px;
     position: sticky;
     top: 0;
-    z-index: 1020;
+    z-index: 1025;
 }
 
 .topbar-left {
@@ -330,12 +331,16 @@ body.drawer-open {
 .content-area {
     padding: 1.25rem;
     flex: 1;
-    animation: fadeInContent 0.14s ease-out;
+    animation: fadeInContent 0.12s ease-out;
+}
+
+#cartSection {
+    scroll-margin-top: 72px;
 }
 
 @keyframes fadeInContent {
-    from { opacity: 0.75; transform: translateY(2px); }
-    to { opacity: 1; transform: translateY(0); }
+    from { opacity: 0.85; }
+    to { opacity: 1; }
 }
 
 /* Practical Retail Cards & Panels */
