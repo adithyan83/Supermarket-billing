@@ -30,6 +30,8 @@ def _sqlite_copy(src_path, dest_path):
 
 def ensure_daily_backup(app):
     """Create one automatic daily backup if today's backup does not yet exist."""
+    if os.environ.get("VERCEL"):
+        return None
     db_path = app.config.get("DATABASE_PATH")
     backup_dir = app.config.get("BACKUP_DIR")
     if not db_path or not backup_dir or not os.path.exists(db_path):

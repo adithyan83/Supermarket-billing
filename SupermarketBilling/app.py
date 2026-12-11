@@ -1,4 +1,5 @@
 import os
+import shutil
 from flask import Flask, flash, g, jsonify, redirect, render_template, request, session, url_for
 from sqlalchemy import event, text
 from sqlalchemy.engine import Engine
@@ -25,8 +26,17 @@ def create_app(config_class=Config):
     app = Flask(__name__)
     app.config.from_object(config_class)
 
-    os.makedirs(app.config["DATABASE_DIR"], exist_ok=True)
-    os.makedirs(app.config["BACKUP_DIR"], exist_ok=True)
+    if not os.path.isdir(app.config["DATABASE_DIR"]):
+        os.makedirs(app.config["DATABASE_DIR"], exist_ok=True)
+    if not os.path.isdir(app.config["BACKUP_DIR"]):
+        os.makedirs(app.config["BACKUP_DIR"], exist_ok=True)
+
+    # On Vercel serverless cold start, seed /tmp/supermarket.db from bundled DB if present
+    if app.config.get("IS_VERCEL") and not app.config.get("TESTING", False):
+        bundled = app.config.get("BUNDLED_DATABASE_PATH")
+        target = app.config.get("DATABASE_PATH")
+        if bundled and target and os.path.exists(bundled) and not os.path.exists(target):
+            shutil.copy2(bundled, target)
 
     db.init_app(app)
     register_blueprints(app)
