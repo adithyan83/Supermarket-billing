@@ -35,21 +35,64 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-    // Mobile drawer toggle
+    // Mobile drawer toggle with body scroll lock & auto-close on navigation
+    const mobileCloseBtn = document.getElementById("sidebarCloseBtn");
+
+    function openMobileSidebar() {
+        if (sidebar) sidebar.classList.add("show");
+        if (backdrop) backdrop.classList.add("show");
+        document.body.classList.add("drawer-open");
+    }
+
     function closeMobileSidebar() {
         if (sidebar) sidebar.classList.remove("show");
         if (backdrop) backdrop.classList.remove("show");
+        document.body.classList.remove("drawer-open");
     }
 
     if (mobileToggle && sidebar) {
         mobileToggle.addEventListener("click", function () {
-            sidebar.classList.toggle("show");
-            if (backdrop) backdrop.classList.toggle("show");
+            if (sidebar.classList.contains("show")) {
+                closeMobileSidebar();
+            } else {
+                openMobileSidebar();
+            }
         });
+    }
+
+    if (mobileCloseBtn) {
+        mobileCloseBtn.addEventListener("click", closeMobileSidebar);
     }
 
     if (backdrop) {
         backdrop.addEventListener("click", closeMobileSidebar);
+    }
+
+    if (sidebar) {
+        sidebar.querySelectorAll(".sidebar-link").forEach((link) => {
+            link.addEventListener("click", function () {
+                if (window.innerWidth < 992) {
+                    closeMobileSidebar();
+                }
+            });
+        });
+    }
+
+    // Hide sticky mobile POS bar while virtual keyboard is open
+    const stickyPosBar = document.getElementById("posMobileStickyBar");
+    if (stickyPosBar) {
+        document.addEventListener("focusin", function (e) {
+            if (window.innerWidth < 992 && e.target.matches("input, select, textarea")) {
+                stickyPosBar.classList.add("keyboard-hidden");
+            }
+        });
+        document.addEventListener("focusout", function () {
+            setTimeout(() => {
+                if (!document.activeElement || !document.activeElement.matches("input, select, textarea")) {
+                    stickyPosBar.classList.remove("keyboard-hidden");
+                }
+            }, 150);
+        });
     }
 
     // Live POS counter clock

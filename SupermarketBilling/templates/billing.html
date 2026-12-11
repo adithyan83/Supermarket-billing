@@ -5,8 +5,9 @@
 {% block breadcrumb %}{{ store_name }} / Billing / Counter #1{% endblock %}
 
 {% block content %}
+<div class="pos-billing-page">
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-    <div class="small text-muted">
+    <div class="small text-muted d-none d-md-block">
         <kbd>Enter</kbd> scans exact barcode · <kbd>F9</kbd> completes bill · <kbd>F2</kbd> focuses search
     </div>
     <div class="d-flex align-items-center gap-2">
@@ -39,7 +40,7 @@
                            placeholder="Scan barcode or search product name / SKU...">
                     <button class="btn btn-outline-secondary" type="button" id="clearSearchBtn">Clear</button>
                 </div>
-                <div class="d-flex flex-wrap gap-1" id="posCategoryPills">
+                <div class="pos-cat-scroll" id="posCategoryPills">
                     <button type="button" class="pos-cat-pill active" data-cat-id="" onclick="selectPosCategory(this, '')">All</button>
                     {% for cat in categories %}
                     <button type="button" class="pos-cat-pill" data-cat-id="{{ cat.id }}" onclick="selectPosCategory(this, '{{ cat.id }}')">{{ cat.name }}</button>
@@ -54,11 +55,11 @@
     </div>
 
     <!-- Right Section: Shopping Cart, Customer, Grand Total & Payments -->
-    <div class="col-12 col-xl-7">
+    <div class="col-12 col-xl-7" id="cartSection">
         <div class="panel-card mb-3">
-            <div class="panel-header">
+            <div class="panel-header pos-cart-header">
                 <h2 class="panel-title">Shopping Cart (<span id="cartItemCount">0</span> items)</h2>
-                <div class="d-flex align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2 pos-cart-customer-group">
                     <select id="customerSelect" class="form-select form-select-sm" style="width: 230px;" onchange="onCustomerChange()">
                         <option value="" data-balance="0.00">Walk-in Customer</option>
                         {% for c in customers %}
@@ -168,6 +169,18 @@
             </button>
         </div>
     </div>
+</div>
+</div>
+
+<!-- Sticky Mobile Checkout Bar -->
+<div class="pos-mobile-sticky-bar" id="posMobileStickyBar">
+    <a href="#cartSection" class="text-decoration-none text-white">
+        <div class="small opacity-75"><span id="mobileBarItemCount">0</span> items in cart</div>
+        <div class="fw-bold fs-5" style="color: var(--pos-accent);" id="mobileBarGrandTotal">{{ currency_symbol }}0.00</div>
+    </a>
+    <button type="button" class="btn btn-light fw-bold px-3" onclick="submitCheckout()">
+        Complete &amp; Pay
+    </button>
 </div>
 
 <!-- Quick Add Customer Modal -->
@@ -364,6 +377,8 @@ function clearCart() {
 function renderCart() {
     const tbody = document.getElementById("cartTableBody");
     document.getElementById("cartItemCount").textContent = cart.length;
+    const mobCount = document.getElementById("mobileBarItemCount");
+    if (mobCount) mobCount.textContent = cart.length;
     if (!cart.length) {
         tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-4">Cart is empty. Scan a barcode or click a product on the left.</td></tr>`;
         recalculateBill();
@@ -435,6 +450,8 @@ function recalculateBill(skipSyncFirstPayment = false) {
     document.getElementById("summaryItemDiscount").textContent = "-" + CURRENCY + fromPaise(itemDiscTotal);
     document.getElementById("summaryTax").textContent = CURRENCY + fromPaise(totalTax);
     document.getElementById("summaryGrandTotal").textContent = CURRENCY + fromPaise(grandTotal);
+    const mobTotal = document.getElementById("mobileBarGrandTotal");
+    if (mobTotal) mobTotal.textContent = CURRENCY + fromPaise(grandTotal);
     document.getElementById("gstBreakdownText").textContent = Object.entries(gstRates).filter(([, a]) => a > 0).map(([r, a]) => `GST ${r}: ${CURRENCY}${fromPaise(a)}`).join(" · ");
 
     const rows = document.querySelectorAll(".payment-row");

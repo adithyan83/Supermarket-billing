@@ -20,6 +20,12 @@
     box-sizing: border-box;
 }
 
+html,
+body {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
 body {
     margin: 0;
     font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -27,6 +33,11 @@ body {
     background-color: var(--pos-bg);
     color: var(--pos-text);
     -webkit-font-smoothing: antialiased;
+}
+
+body.drawer-open {
+    overflow: hidden;
+    touch-action: none;
 }
 
 /* Override Bootstrap primary to Deep Forest Green */
@@ -500,20 +511,47 @@ body {
     color: #ffffff;
 }
 
-/* Responsive Mobile Drawer */
+/* Responsive Mobile Drawer & Breakpoints */
 .sidebar-backdrop {
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(5, 46, 22, 0.45);
+    background: rgba(5, 46, 22, 0.5);
     z-index: 1025;
 }
 
+.table-responsive {
+    -webkit-overflow-scrolling: touch;
+}
+
+.pos-cat-scroll {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.pos-mobile-sticky-bar {
+    display: none;
+}
+
+/* Tablet & Below (<= 1024px) */
+@media (max-width: 1024px) {
+    .global-search-form {
+        width: 180px;
+    }
+    .content-area {
+        padding: 1rem;
+    }
+}
+
+/* Mobile Drawer & Touch Optimization (<= 991.98px) */
 @media (max-width: 991.98px) {
     .sidebar {
         position: fixed;
         left: 0;
         top: 0;
+        width: 268px;
+        height: 100dvh;
         transform: translateX(-100%);
     }
 
@@ -521,8 +559,194 @@ body {
         transform: translateX(0);
     }
 
+    .sidebar.collapsed {
+        width: 268px;
+    }
+
+    .sidebar.collapsed .brand-text,
+    .sidebar.collapsed .nav-section-label,
+    .sidebar.collapsed .sidebar-label,
+    .sidebar.collapsed .sidebar-footer-expanded {
+        display: block;
+    }
+
+    .sidebar.collapsed .sidebar-link {
+        justify-content: space-between;
+        padding: 0.65rem 0.8rem;
+    }
+
     .sidebar-backdrop.show {
         display: block;
+    }
+
+    .topbar {
+        padding: 0.5rem 0.75rem;
+        min-height: 54px;
+        gap: 0.5rem;
+    }
+
+    /* Minimum ~44px touch targets on mobile */
+    .btn,
+    .form-control,
+    .form-select,
+    .sidebar-link,
+    .notif-btn {
+        min-height: 44px;
+        touch-action: manipulation;
+    }
+
+    .btn-sm,
+    .input-group-sm > .btn,
+    .input-group-sm > .form-control,
+    .input-group-sm > .form-select {
+        min-height: 40px;
+    }
+
+    .btn:active,
+    .sidebar-link:active,
+    .list-group-item-action:active {
+        transform: scale(0.985);
+    }
+
+    /* Sticky Bottom Checkout Bar on POS Billing */
+    .pos-mobile-sticky-bar {
+        display: flex;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 1020;
+        background-color: var(--pos-primary-dark);
+        color: #ffffff;
+        padding: 0.6rem 0.9rem calc(0.6rem + env(safe-area-inset-bottom));
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        border-top: 2px solid var(--pos-accent);
+        box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.16);
+    }
+
+    .pos-mobile-sticky-bar.keyboard-hidden {
+        display: none !important;
+    }
+
+    .pos-billing-page {
+        padding-bottom: 76px;
+    }
+
+    /* Scrollable modals inside mobile viewport */
+    .modal-dialog {
+        margin: 0.5rem;
+    }
+
+    .modal-content {
+        max-height: calc(100dvh - 1rem);
+    }
+
+    .modal-body {
+        overflow-y: auto;
+    }
+}
+
+/* Large Mobile & Below (<= 767.98px) */
+@media (max-width: 767.98px) {
+    .panel-header {
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        padding: 0.65rem 0.85rem;
+    }
+
+    .pos-cat-scroll {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: 0.25rem;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .pos-cat-pill {
+        white-space: nowrap;
+        min-height: 36px;
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .reports-nav-scroll {
+        flex-wrap: nowrap !important;
+        overflow-x: auto;
+        max-width: 100%;
+        padding-bottom: 0.25rem;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .reports-nav-scroll .nav-link {
+        white-space: nowrap;
+    }
+
+    .pos-cart-header {
+        flex-direction: column;
+        align-items: stretch !important;
+    }
+
+    .pos-cart-customer-group {
+        width: 100%;
+    }
+
+    .pos-cart-customer-group .form-select {
+        width: 100% !important;
+        flex: 1;
+    }
+}
+
+/* Standard Mobile (<= 480px) */
+@media (max-width: 480px) {
+    .content-area {
+        padding: 0.75rem;
+    }
+
+    .stat-card {
+        padding: 0.75rem;
+    }
+
+    .stat-value {
+        font-size: 1.12rem;
+    }
+
+    .stat-label {
+        font-size: 0.68rem;
+    }
+
+    .topbar-title {
+        font-size: 0.95rem;
+    }
+
+    .topbar-breadcrumb {
+        display: none;
+    }
+
+    /* Prevent iOS zoom on input focus */
+    input.form-control,
+    select.form-select,
+    textarea.form-control {
+        font-size: 16px;
+    }
+}
+
+/* Small Mobile (320px - 375px) */
+@media (max-width: 375px) {
+    .content-area {
+        padding: 0.6rem;
+    }
+
+    .topbar {
+        padding: 0.45rem 0.6rem;
+    }
+
+    .stat-value {
+        font-size: 1.02rem;
+    }
+
+    .pos-grand-total-amount {
+        font-size: 1.45rem;
     }
 }
 
